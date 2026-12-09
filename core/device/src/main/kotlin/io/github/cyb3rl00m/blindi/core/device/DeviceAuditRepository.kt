@@ -36,7 +36,7 @@ annotation class IoDispatcher
 class DefaultDeviceAuditRepository @Inject constructor(
     private val source: SecuritySnapshotSource,
     private val clock: Clock,
-    @IoDispatcher private val io: CoroutineDispatcher,
+    @param:IoDispatcher private val io: CoroutineDispatcher,
 ) : DeviceAuditRepository {
 
     private val _state = MutableStateFlow(AuditState())

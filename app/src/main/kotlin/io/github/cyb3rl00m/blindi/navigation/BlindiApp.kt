@@ -33,7 +33,7 @@ import io.github.cyb3rl00m.blindi.feature.dashboard.DashboardRoute
 import io.github.cyb3rl00m.blindi.feature.security.SecurityRoute
 import io.github.cyb3rl00m.blindi.feature.settings.SettingsRoute
 
-enum class TopLevelDestination(val route: String, val label: String, @DrawableRes val icon: Int) {
+enum class TopLevelDestination(val route: String, val label: String, @param:DrawableRes val icon: Int) {
     HOME("home", "Home", R.drawable.ic_nav_home),
     PRIVACY("privacy", "Privacy", R.drawable.ic_nav_privacy),
     APPS("apps", "Apps", R.drawable.ic_nav_apps),

@@ -24,7 +24,7 @@ fun interface AppSelfInspector {
 }
 
 class AndroidAppSelfInspector @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
 ) : AppSelfInspector {
 
     override fun inspect(): AppSelfInfo {

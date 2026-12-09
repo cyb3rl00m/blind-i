@@ -26,6 +26,10 @@ jobs:
       - name: Build, unit test and lint
         run: ./gradlew --stacktrace assembleDebug testDebugUnitTest lintDebug
 
+      - name: Test and lint summary
+        if: always()
+        run: python3 .github/workflows/report-summary.py
+
       - name: Upload debug APK
         if: success()
         uses: actions/upload-artifact@v4

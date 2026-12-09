@@ -16,7 +16,7 @@ import javax.inject.Inject
  * Each read fails independently: one SecurityException must not hide the other findings.
  */
 class AndroidSecuritySnapshotSource @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
 ) : SecuritySnapshotSource {
 
     override fun read() = SecuritySnapshot(
@@ -41,6 +41,8 @@ class AndroidSecuritySnapshotSource @Inject constructor(
             DevicePolicyManager.ENCRYPTION_STATUS_ACTIVE_PER_USER -> EncryptionState.ACTIVE_PER_USER
             DevicePolicyManager.ENCRYPTION_STATUS_ACTIVE -> EncryptionState.ACTIVE
             DevicePolicyManager.ENCRYPTION_STATUS_ACTIVE_DEFAULT_KEY -> EncryptionState.ACTIVE_DEFAULT_KEY
+            // Deprecated in API 31 but still returned by older full-disk-encryption devices (minSdk 26).
+            @Suppress("DEPRECATION")
             DevicePolicyManager.ENCRYPTION_STATUS_ACTIVATING -> EncryptionState.ACTIVATING
             DevicePolicyManager.ENCRYPTION_STATUS_INACTIVE -> EncryptionState.INACTIVE
             DevicePolicyManager.ENCRYPTION_STATUS_UNSUPPORTED -> EncryptionState.UNSUPPORTED
