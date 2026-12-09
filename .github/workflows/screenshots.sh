@@ -31,9 +31,6 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb root; sleep 4; adb wait-for-device
 adb shell appops set $PKG ACTIVATE_VPN allow
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
-adb shell settings put global window_animation_scale 1
-adb shell settings put global transition_animation_scale 1
-adb shell settings put global animator_duration_scale 1
 # Clean status bar for screenshots.
 adb shell settings put global sysui_demo_allowed 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter
@@ -42,8 +39,7 @@ adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
 
 adb shell am start -n $PKG/.MainActivity
-sleep 0.5; shot 00_splash_a; sleep 0.3; shot 00_splash_b; sleep 0.3; shot 00_splash_c
-sleep 4; shot 01_welcome
+sleep 6; shot 01_welcome
 tap_text "Get started"; sleep 2; shot 02_shizuku
 for n in 03_permissions 04_appstores 05_restore 06_replace 07_tracking 08_dns 09_profile 10_vpn 11_launcher 12_vault 13_lock 14_protect; do
   tap_text "Continue"; sleep 2; shot $n
