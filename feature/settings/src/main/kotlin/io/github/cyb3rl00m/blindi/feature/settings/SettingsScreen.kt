@@ -96,12 +96,6 @@ fun SettingsScreen(
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         item { SubScreenHeader("Settings", onBack, "About BLIND-I and what it has changed on this device.") }
         item { TextButton(onClick = onRunSetup) { Text("Run the setup again") } }
-        item {
-            Column {
-                SectionLabel("Lock, protection and backup")
-                protection()
-            }
-        }
 
         item { SectionLabel("This app") }
         item {
@@ -125,6 +119,13 @@ fun SettingsScreen(
                 )
                 BlindiDivider()
                 InfoRow("Permissions requested", appInfo.requestedPermissions.joinToString("\n").ifEmpty { "None" }, mono = true)
+            }
+        }
+
+        item {
+            Column {
+                SectionLabel("Lock, protection and backup")
+                protection()
             }
         }
 

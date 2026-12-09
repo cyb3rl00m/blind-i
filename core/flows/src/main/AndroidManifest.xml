@@ -9,6 +9,9 @@
     <!-- Lets the user exempt BLIND-I from battery optimisation so on-device DNS protection keeps running. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Restore points read the current Private DNS setting. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- BLIND-I lock and App Lock: fingerprint through Android's own prompt. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- App Lock: a small service runs only while a locked app is open, to relock it when the screen turns off. -->

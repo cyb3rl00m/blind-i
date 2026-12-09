@@ -31,3 +31,10 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: bash .github/workflows/dns-e2e.sh
+      - name: Screenshot after tapping Protect
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dns-e2e-screenshot
+          path: /tmp/after.png
+          if-no-files-found: ignore
