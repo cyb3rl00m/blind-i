@@ -49,6 +49,12 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.cyb3rl00m.blindi.core.flows.AppPermissionsPanel
+import io.github.cyb3rl00m.blindi.core.flows.BlindiLockPanel
+import io.github.cyb3rl00m.blindi.core.flows.BlindiDeviceAdmin
+import io.github.cyb3rl00m.blindi.core.flows.LockViewModel
+import androidx.compose.ui.platform.LocalContext
+import io.github.cyb3rl00m.blindi.core.flows.DeviceAdminPanel
+import io.github.cyb3rl00m.blindi.core.flows.RestorePanel
 import io.github.cyb3rl00m.blindi.core.flows.FDroidPanel
 import io.github.cyb3rl00m.blindi.core.flows.FlowsViewModel
 import io.github.cyb3rl00m.blindi.core.flows.LauncherPanel
@@ -72,7 +78,8 @@ private val slides = listOf(
     Slide("Welcome", "", ""),
     Slide("Shizuku", "Connect Shizuku", "Shizuku gives BLIND-I the system access it needs to remove bloat and stop tracking services, without rooting your phone."),
     Slide("Permissions", "Permissions", "What BLIND-I needs and why. Nothing you allow here sends data anywhere."),
-    Slide("F-Droid", "Install F-Droid", "BLIND-I downloads F-Droid from f-droid.org and installs it only if its signature matches F-Droid's published key."),
+    Slide("App stores", "Private app stores", "F-Droid for open-source apps, verified against its published key. Aurora Store for Google Play apps without a Google account."),
+    Slide("Backup", "Create a restore point", "Saves what is installed and turned on now, before BLIND-I changes anything. Export it to keep a copy off the phone."),
     Slide("Apps", "Replace your apps", "Private, open-source apps from F-Droid for the apps you use. Replace installs the new app, then removes the old one. Keep any app you prefer."),
     Slide("Tracking", "Stop tracking", "Services on this phone that collect data or serve ads, including Google's. You choose what to disable."),
     Slide("DNS", "Secure DNS", "Pick a free, encrypted DNS service. Your network and internet provider can no longer see which sites you visit."),
@@ -80,6 +87,8 @@ private val slides = listOf(
     Slide("VPN", "Private VPN", "A VPN hides your IP address from websites and your traffic from your network. These are open source and trustworthy."),
     Slide("Launcher", "Minimal home screen", "Fewer colours, fewer apps, fewer distractions. Optional."),
     Slide("Vault", "Encrypted vault", "A safe place for files, photos, notes and hidden apps."),
+    Slide("Lock", "Lock BLIND-I", "Ask for a PIN or your fingerprint when BLIND-I opens. The same PIN protects App Lock."),
+    Slide("Protect", "Keep BLIND-I installed", "Make BLIND-I a device admin so it cannot be uninstalled without turning this off first."),
     Slide("Done", "You're protected", ""),
 )
 
@@ -132,13 +141,16 @@ fun OnboardingScreen(onFinished: () -> Unit) {
                         1 -> ShizukuSetupPanel(vendor)
                         2 -> AppPermissionsPanel()
                         3 -> FDroidPanel()
-                        4 -> ReplaceAppsPanel(onSetUpShizuku = toShizuku)
-                        5 -> TrackingPanel(onSetUpShizuku = toShizuku)
-                        6 -> SecureDnsPanel()
-                        7 -> ProfilePickerPanel(onSetUpShizuku = toShizuku)
-                        8 -> VpnAppsPanel()
-                        9 -> LauncherPanel()
-                        10 -> VaultSetupPanel()
+                        4 -> RestorePanel()
+                        5 -> ReplaceAppsPanel(onSetUpShizuku = toShizuku)
+                        6 -> TrackingPanel(onSetUpShizuku = toShizuku)
+                        7 -> SecureDnsPanel()
+                        8 -> ProfilePickerPanel(onSetUpShizuku = toShizuku)
+                        9 -> VpnAppsPanel()
+                        10 -> LauncherPanel()
+                        11 -> VaultSetupPanel()
+                        12 -> BlindiLockPanel()
+                        13 -> DeviceAdminPanel()
                     }
                 }
             }
@@ -198,6 +210,8 @@ private fun WelcomeSlide(onStart: () -> Unit) {
 
 @Composable
 private fun DoneSlide(vm: FlowsViewModel, onFinished: () -> Unit) {
+    val lock: LockViewModel = hiltViewModel()
+    val context = LocalContext.current
     val shizuku by vm.shizuku.collectAsStateWithLifecycle()
     val dns by vm.dnsStatus.collectAsStateWithLifecycle()
     val audit by vm.audit.collectAsStateWithLifecycle()
@@ -208,6 +222,8 @@ private fun DoneSlide(vm: FlowsViewModel, onFinished: () -> Unit) {
         "Secure DNS on" to (dns.running || privateDns),
         "Privacy profile chosen" to (vm.prefs.profile != null),
         "Vault created" to vm.vaultExists,
+        "BLIND-I locked" to lock.store.blindiLockEnabled,
+        "Protected from removal" to BlindiDeviceAdmin.isActive(context),
     )
     Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center) {
         Text("You're protected", style = MaterialTheme.typography.headlineMedium)

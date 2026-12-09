@@ -25,6 +25,7 @@ import io.github.cyb3rl00m.blindi.core.ui.HubRow
 import io.github.cyb3rl00m.blindi.core.ui.ScreenHeader
 import io.github.cyb3rl00m.blindi.core.ui.SegmentContent
 import io.github.cyb3rl00m.blindi.core.ui.SegmentedTabs
+import io.github.cyb3rl00m.blindi.core.flows.AppLockPanel
 
 /**
  * Apps tab: one screen with three segments instead of a hub of sub-screens.
@@ -47,7 +48,7 @@ fun AppsTabScreen(
             if (shizuku !is ShizukuStatus.Ready) {
                 HubRow("Shizuku · ${shizuku.label()}", "Needed to remove preinstalled apps and services", onOpenShizuku)
             }
-            SegmentedTabs(listOf("Replace", "Remove", "All apps"), segment, { segment = it })
+            SegmentedTabs(listOf("Replace", "Remove", "Lock", "All apps"), segment, { segment = it })
         }
         SegmentContent(segment) { index ->
             when (index) {
@@ -60,6 +61,11 @@ fun AppsTabScreen(
                     Spacer(Modifier.height(24.dp))
                 }
                 1 -> DeGoogleRoute(onBack = null, onOpenApp = onOpenApp, onOpenShizuku = onOpenShizuku)
+                2 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+                    Spacer(Modifier.height(8.dp))
+                    AppLockPanel(onSetUpShizuku = onOpenShizuku)
+                    Spacer(Modifier.height(24.dp))
+                }
                 else -> AppListRoute(initialFilter = null, onBack = null, onOpenApp = onOpenApp)
             }
         }

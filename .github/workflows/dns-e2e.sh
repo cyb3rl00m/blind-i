@@ -18,7 +18,9 @@ sleep 10
 echo "== VPN interface"; adb shell dumpsys connectivity | grep -oE "InterfaceName: tun[0-9]+[^}]{0,200}" | head -3
 echo "== normal name"; adb shell ping -c 1 -W 10 f-droid.org; normal=$?
 echo "== tracker name (expect unknown host)"; adb shell ping -c 1 -W 10 doubleclick.net; tracker=$?
-echo "== logcat"; adb logcat -d | grep -E "BlindiDns|AndroidRuntime|FATAL|blindi" | tail -60
+echo "== consent"; adb shell appops get $PKG ACTIVATE_VPN
+echo "== service"; adb shell dumpsys activity services $PKG | head -30
+echo "== logcat"; adb logcat -d | grep -iE "BlindiDns|AndroidRuntime|FATAL|Vpn" | tail -80
 echo "== restart"
 adb shell am start-foreground-service -n $SVC -a io.github.cyb3rl00m.blindi.dns.START
 sleep 8

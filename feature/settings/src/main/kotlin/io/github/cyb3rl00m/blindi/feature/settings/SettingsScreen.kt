@@ -73,11 +73,11 @@ private val principles = listOf(
 )
 
 @Composable
-fun SettingsRoute(onBack: () -> Unit, onRunSetup: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsRoute(onBack: () -> Unit, onRunSetup: () -> Unit, modifier: Modifier = Modifier, protection: @Composable () -> Unit = {}) {
     val viewModel: SettingsViewModel = hiltViewModel()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
-    SettingsScreen(viewModel.appInfo, history, message, viewModel::canUndo, viewModel::undo, onBack, onRunSetup, modifier)
+    SettingsScreen(viewModel.appInfo, history, message, viewModel::canUndo, viewModel::undo, onBack, onRunSetup, modifier, protection)
 }
 
 @Composable
@@ -90,11 +90,18 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onRunSetup: () -> Unit,
     modifier: Modifier = Modifier,
+    protection: @Composable () -> Unit = {},
 ) {
     val uriHandler = LocalUriHandler.current
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         item { SubScreenHeader("Settings", onBack, "About BLIND-I and what it has changed on this device.") }
         item { TextButton(onClick = onRunSetup) { Text("Run the setup again") } }
+        item {
+            Column {
+                SectionLabel("Lock, protection and backup")
+                protection()
+            }
+        }
 
         item { SectionLabel("This app") }
         item {

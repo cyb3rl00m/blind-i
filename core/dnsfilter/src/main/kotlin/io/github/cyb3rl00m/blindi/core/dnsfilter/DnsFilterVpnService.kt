@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import android.content.Intent
@@ -124,8 +125,10 @@ class DnsFilterVpnService : VpnService() {
                 .setBlocking(true)
                 .establish()
         } catch (e: Exception) {
+            Log.w(TAG, "establish failed: ${e.javaClass.simpleName}: ${e.message}")
             null
         }
+        Log.i(TAG, "VPN interface ${if (iface == null) "refused (no consent?)" else "open"}, provider ${info.preset.id}")
         if (iface == null) {
             DnsFilterMonitor.update { DnsFilterStatus(error = "Android did not allow the VPN. Grant VPN permission and try again.") }
             stopSelf()
@@ -136,7 +139,9 @@ class DnsFilterVpnService : VpnService() {
         reader = Thread({ loop(iface, matcher, upstream) }, "blindi-dns").also { it.start() }
         // Tell the user right away if this network blocks the provider, instead of every site silently failing.
         forwarders.execute {
-            if (upstream.resolve(DnsPacket.query(PROBE_NAME)) == null && tun === iface) {
+            val reachable = upstream.resolve(DnsPacket.query(PROBE_NAME)) != null
+            Log.i(TAG, "provider reachable: $reachable")
+            if (!reachable && tun === iface) {
                 DnsFilterMonitor.update {
                     it.copy(error = "${info.preset.name} did not answer over HTTPS. This network may block it; pick another service or turn protection off.")
                 }
@@ -218,6 +223,7 @@ class DnsFilterVpnService : VpnService() {
         private const val VIRTUAL_DNS = "10.111.222.2"
         private const val RECENT = 50
         private const val PROBE_NAME = "example.com"
+        private const val TAG = "BlindiDns"
         private const val CHANNEL = "encrypted_dns"
         private const val NOTIFICATION_ID = 3
     }

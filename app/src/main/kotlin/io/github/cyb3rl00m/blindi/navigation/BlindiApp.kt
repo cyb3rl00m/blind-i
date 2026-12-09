@@ -40,7 +40,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.cyb3rl00m.blindi.R
 import io.github.cyb3rl00m.blindi.core.apps.AlternativeCatalog
+import io.github.cyb3rl00m.blindi.core.flows.BlindiLockPanel
+import io.github.cyb3rl00m.blindi.core.flows.DeviceAdminPanel
 import io.github.cyb3rl00m.blindi.core.flows.QuickStatusRow
+import io.github.cyb3rl00m.blindi.core.flows.RestorePanel
 import io.github.cyb3rl00m.blindi.core.ui.BlindiDivider
 import io.github.cyb3rl00m.blindi.core.ui.theme.BlindiColors
 import io.github.cyb3rl00m.blindi.feature.apps.AlternativeDetailRoute
@@ -152,7 +155,13 @@ fun BlindiApp(onRunSetup: () -> Unit) {
             }
             composable(Routes.REPORT) { ReportRoute(onBack = back) }
             composable(Routes.SECURITY) { SecurityRoute(onBack = back) }
-            composable(Routes.SETTINGS) { SettingsRoute(onBack = back, onRunSetup = onRunSetup) }
+            composable(Routes.SETTINGS) {
+                SettingsRoute(onBack = back, onRunSetup = onRunSetup) {
+                    BlindiLockPanel()
+                    DeviceAdminPanel()
+                    RestorePanel()
+                }
+            }
 
             composable(TopLevelDestination.APPS.route) {
                 Screen("apps") {
