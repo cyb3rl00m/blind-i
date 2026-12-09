@@ -8,6 +8,18 @@ read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
 shot() { adb shell screencap -p /sdcard/s.png; adb pull /sdcard/s.png "/tmp/shots/$1.png" >/dev/null; }
 up() { adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 500; sleep 1; }
 
+dismiss_anr() {
+  xy=$(python3 - <<'PY'
+import re, xml.etree.ElementTree as ET
+for n in ET.parse('/tmp/ui.xml').iter('node'):
+    if n.get('text') == 'Close app':
+        a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds'))); print((a + c) // 2, (b + d) // 2); break
+PY
+)
+  [ -n "$xy" ] && adb shell input tap $xy; sleep 2
+  adb shell am start -n $PKG/.MainActivity; sleep 2
+}
+
 tap_text() {
   for i in 1 2 3 4 5 6; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
@@ -22,6 +34,8 @@ for n in ET.parse('/tmp/ui.xml').iter('node'):
 PY
 )
     if [ -n "$xy" ]; then adb shell input tap $xy; return 0; fi
+    # A cold emulator's launcher sometimes shows "isn't responding" over the app.
+    if grep -q 'text="Close app"' /tmp/ui.xml; then dismiss_anr; continue; fi
     up
   done
   echo "not found: $1"; return 1
@@ -38,8 +52,14 @@ adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 094
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
 
+sleep 45 # let the cold emulator settle
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
+grep -q 'text="Close app"' /tmp/ui.xml && dismiss_anr
 adb shell am start -n $PKG/.MainActivity
-sleep 6; shot 01_welcome
+sleep 8
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > /tmp/ui.xml
+grep -q 'text="Close app"' /tmp/ui.xml && dismiss_anr && sleep 4
+shot 01_welcome
 tap_text "Get started"; sleep 2; shot 02_shizuku
 for n in 03_permissions 04_appstores 05_restore 06_replace 07_tracking 08_dns 09_profile 10_vpn 11_launcher 12_vault 13_lock 14_protect; do
   tap_text "Continue"; sleep 2; shot $n
