@@ -49,7 +49,7 @@ fun BlindiMark(modifier: Modifier = Modifier, height: Dp = 24.dp) {
 }
 
 @Composable
-fun ScreenHeader(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
+fun ScreenHeader(title: String, subtitle: String?, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp)) {
         Text(title, style = MaterialTheme.typography.headlineSmall)
         if (subtitle != null) {

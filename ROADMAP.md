@@ -5,7 +5,7 @@ A feature is **done** only when its logic, error handling and tests work, not wh
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Repository inspection, technical plan, documentation | Done |
-| 1 | Application foundation | Done (pending first CI build) |
+| 1 | Application foundation | Done — CI green, 19 tests passing, 0 lint errors |
 | 2 | Device scanner and privacy dashboard | Next |
 | 3 | Shizuku integration | Planned |
 | 4 | De-Google center | Planned |
@@ -51,6 +51,9 @@ See PROJECT_SPEC.md sections 5 and 10 for the full requirements of Phases 3–10
 
 ## Technical follow-ups
 
-- Migrate to Android Gradle Plugin 9.x (built-in Kotlin, new DSL) once the Phase 2 code is stable.
+- Migrate the toolchain. CI lint (Dec 2026) reports newer stable versions: AGP 9.5.3, Kotlin 2.5.0,
+  Compose BOM 2026.12.00, Hilt 2.61, Room 2.8.5, Lifecycle 2.11.1, Navigation 2.10.2, core-ktx 1.19.1.
+  AGP 9 has built-in Kotlin (drop the `kotlin-android` plugin) and is needed for targetSdk 37.
+  Do it as one dedicated change with a green CI run before Phase 2 grows the codebase.
 - Move user-visible strings to resources for translation (German and Bulgarian are natural first languages).
 - Commit the generated Room schema (`core/database/schemas/`) from the first successful build.
