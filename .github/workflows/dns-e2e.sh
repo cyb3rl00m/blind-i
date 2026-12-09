@@ -20,7 +20,8 @@ for n in ET.parse('/tmp/ui.xml').iter('node'):
 PY
 )
     if [ -n "$xy" ]; then adb shell input tap $xy; return 0; fi
-    adb shell input swipe 540 1600 540 700 300; sleep 1
+    read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
+    adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 400; sleep 1
   done
   echo "not found: $1"; return 1
 }
