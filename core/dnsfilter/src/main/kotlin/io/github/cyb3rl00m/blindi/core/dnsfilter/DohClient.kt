@@ -1,5 +1,6 @@
 package io.github.cyb3rl00m.blindi.core.dnsfilter
 
+import android.util.Log
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -20,18 +21,23 @@ class DohClient(private val url: String, private val client: OkHttpClient = shar
         client.newCall(request).execute().use { response ->
             val body = response.body
             if (!response.isSuccessful || body == null || body.contentLength() > MAX_ANSWER) {
+                Log.w(TAG, "DoH HTTP ${response.code} ${response.protocol}")
                 null
             } else {
                 body.bytes().takeIf { it.size in 12..MAX_ANSWER }?.let { DnsPacket.withId(it, DnsPacket.id(query)) }
             }
         }
     } catch (e: IOException) {
+        // Only the error type is logged, never the name looked up.
+        Log.w(TAG, "DoH failed: ${e.javaClass.simpleName}: ${e.message}")
         null
     } catch (e: IllegalArgumentException) {
+        Log.w(TAG, "DoH failed: ${e.message}")
         null
     }
 
     companion object {
+        private const val TAG = "BlindiDns"
         private const val MEDIA_TYPE = "application/dns-message"
         private val MEDIA = MEDIA_TYPE.toMediaType()
         private const val MAX_ANSWER = 65_535

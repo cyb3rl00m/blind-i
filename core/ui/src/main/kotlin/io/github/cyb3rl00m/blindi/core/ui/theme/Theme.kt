@@ -1,7 +1,9 @@
 package io.github.cyb3rl00m.blindi.core.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -78,5 +80,8 @@ private val shapes = Shapes(
 
 @Composable
 fun BlindiTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colorScheme, typography = typography, shapes = shapes, content = content)
+    MaterialTheme(colorScheme = colorScheme, typography = typography, shapes = shapes) {
+        // Screens without a Scaffold or Surface (splash, setup wizard) would otherwise get black text.
+        CompositionLocalProvider(LocalContentColor provides BlindiColors.TextPrimary, content = content)
+    }
 }

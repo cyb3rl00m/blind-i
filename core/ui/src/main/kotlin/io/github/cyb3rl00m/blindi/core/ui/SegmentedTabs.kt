@@ -25,6 +25,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -34,11 +36,11 @@ import io.github.cyb3rl00m.blindi.core.ui.theme.BlindiColors
 @Composable
 fun SegmentedTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             options.forEachIndexed { i, label ->
                 val color by animateColorAsState(if (i == selected) BlindiColors.TextPrimary else BlindiColors.TextSecondary, tween(220), label = "tabText")
                 val line by animateColorAsState(if (i == selected) BlindiColors.TextPrimary else BlindiColors.Background, tween(220), label = "tabLine")
-                Column(Modifier.clickable { onSelect(i) }.padding(end = 20.dp).testTag("segment_$i")) {
+                Column(Modifier.clickable { onSelect(i) }.testTag("segment_$i"), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(label, style = MaterialTheme.typography.titleSmall, color = color, modifier = Modifier.padding(vertical = 12.dp))
                     Box(Modifier.height(2.dp).width(24.dp).background(line))
                 }
