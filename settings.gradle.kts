@@ -30,6 +30,7 @@ include(
     ":core:device",
     ":core:apps",
     ":core:shizuku",
+    ":core:dnsfilter",
     ":feature:dashboard",
     ":feature:privacy",
     ":feature:apps",

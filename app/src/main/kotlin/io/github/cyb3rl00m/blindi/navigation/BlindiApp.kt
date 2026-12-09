@@ -36,7 +36,9 @@ import io.github.cyb3rl00m.blindi.feature.apps.DeGoogleRoute
 import io.github.cyb3rl00m.blindi.feature.apps.ShizukuRoute
 import io.github.cyb3rl00m.blindi.feature.dashboard.DashboardRoute
 import io.github.cyb3rl00m.blindi.feature.dashboard.ReportRoute
+import io.github.cyb3rl00m.blindi.feature.privacy.DnsFilterRoute
 import io.github.cyb3rl00m.blindi.feature.privacy.PermissionAuditRoute
+import io.github.cyb3rl00m.blindi.feature.privacy.PrivateDnsRoute
 import io.github.cyb3rl00m.blindi.feature.privacy.PrivacyHubEntry
 import io.github.cyb3rl00m.blindi.feature.privacy.PrivacyHubScreen
 import io.github.cyb3rl00m.blindi.feature.privacy.TrackersRoute
@@ -56,6 +58,8 @@ object Routes {
     const val REPORT = "home/report"
     const val PERMISSIONS = "privacy/permissions"
     const val TRACKERS = "privacy/trackers"
+    const val PRIVATE_DNS = "privacy/dns"
+    const val DNS_FILTER = "privacy/filter"
     const val APP_LIST = "apps/list?filter={filter}"
     const val APP_DETAIL = "apps/detail/{pkg}"
     const val DEGOOGLE = "apps/degoogle"
@@ -96,12 +100,20 @@ fun BlindiApp() {
                             PrivacyHubEntry("Trackers", "Advertising and analytics SDKs inside your apps") {
                                 nav.navigate(Routes.TRACKERS)
                             },
+                            PrivacyHubEntry("Private DNS", "Encrypted DNS with AdGuard, Mullvad, NextDNS or Quad9") {
+                                nav.navigate(Routes.PRIVATE_DNS)
+                            },
+                            PrivacyHubEntry("DNS filtering", "Block tracker domains for every app, on this device") {
+                                nav.navigate(Routes.DNS_FILTER)
+                            },
                         ),
                     )
                 }
             }
             composable(Routes.PERMISSIONS) { PermissionAuditRoute(onBack = back, onOpenApp = openApp) }
             composable(Routes.TRACKERS) { TrackersRoute(onBack = back, onOpenApp = openApp) }
+            composable(Routes.PRIVATE_DNS) { PrivateDnsRoute(onBack = back) }
+            composable(Routes.DNS_FILTER) { DnsFilterRoute(onBack = back) }
 
             composable(TopLevelDestination.APPS.route) {
                 Screen("apps") {

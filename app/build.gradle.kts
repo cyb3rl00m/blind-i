@@ -45,6 +45,7 @@ dependencies {
     implementation(project(":core:database"))
     implementation(project(":core:apps"))
     implementation(project(":core:shizuku"))
+    implementation(project(":core:dnsfilter"))
     implementation(project(":feature:dashboard"))
     implementation(project(":feature:privacy"))
     implementation(project(":feature:apps"))

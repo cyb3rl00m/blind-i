@@ -40,8 +40,8 @@ class NavigationTest {
     }
 
     @Test
-    fun settings_showsNoInternetPermission() {
+    fun settings_reportsInternetPermissionHonestly() {
         composeRule.onNodeWithTag("nav_settings").performClick()
-        composeRule.onNodeWithText("Not requested. This build cannot open network connections.").assertIsDisplayed()
+        composeRule.onNodeWithText("Requested. Used only for features you start yourself.").assertIsDisplayed()
     }
 }
