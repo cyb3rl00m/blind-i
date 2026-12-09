@@ -49,6 +49,7 @@ dependencies {
     implementation(project(":feature:dashboard"))
     implementation(project(":feature:privacy"))
     implementation(project(":feature:apps"))
+    implementation(project(":feature:minimalist"))
     implementation(project(":feature:security"))
     implementation(project(":feature:settings"))
 
@@ -57,6 +58,8 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

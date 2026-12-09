@@ -34,6 +34,7 @@ include(
     ":feature:dashboard",
     ":feature:privacy",
     ":feature:apps",
+    ":feature:minimalist",
     ":feature:security",
     ":feature:settings",
 )

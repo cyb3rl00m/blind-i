@@ -28,7 +28,15 @@ import androidx.navigation.navArgument
 import io.github.cyb3rl00m.blindi.R
 import io.github.cyb3rl00m.blindi.core.ui.BlindiDivider
 import io.github.cyb3rl00m.blindi.core.ui.theme.BlindiColors
+import androidx.compose.material3.TextButton
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.cyb3rl00m.blindi.core.apps.AlternativeCatalog
+import io.github.cyb3rl00m.blindi.feature.apps.AlternativeDetailRoute
+import io.github.cyb3rl00m.blindi.feature.apps.AlternativesRoute
 import io.github.cyb3rl00m.blindi.feature.apps.AppDetailRoute
+import io.github.cyb3rl00m.blindi.feature.apps.AppsViewModel
+import io.github.cyb3rl00m.blindi.feature.minimalist.MinimalistRoute
 import io.github.cyb3rl00m.blindi.feature.apps.AppListRoute
 import io.github.cyb3rl00m.blindi.feature.apps.AppsHubEntry
 import io.github.cyb3rl00m.blindi.feature.apps.AppsHubScreen
@@ -64,6 +72,11 @@ object Routes {
     const val APP_DETAIL = "apps/detail/{pkg}"
     const val DEGOOGLE = "apps/degoogle"
     const val SHIZUKU = "apps/shizuku"
+    const val ALTERNATIVES = "apps/alternatives"
+    const val ALTERNATIVE = "apps/alternative/{pkg}?vs={vs}"
+    const val MINIMALIST = "apps/minimalist"
+
+    fun alternative(pkg: String, vs: String? = null) = if (vs == null) "apps/alternative/$pkg" else "apps/alternative/$pkg?vs=$vs"
 
     fun appList(filter: String? = null) = if (filter == null) "apps/list" else "apps/list?filter=$filter"
     fun appDetail(pkg: String) = "apps/detail/$pkg"
@@ -123,6 +136,12 @@ fun BlindiApp() {
                             AppsHubEntry("De-Google center", "Google and manufacturer apps, rated for this device") {
                                 nav.navigate(Routes.DEGOOGLE)
                             },
+                            AppsHubEntry("Open-source alternatives", "Replacements for proprietary apps, installed via F-Droid") {
+                                nav.navigate(Routes.ALTERNATIVES)
+                            },
+                            AppsHubEntry("Minimalist mode", "Text-only home screen, greyscale and fewer interruptions") {
+                                nav.navigate(Routes.MINIMALIST)
+                            },
                             AppsHubEntry("Shizuku", "Optional: enables disabling apps and other system changes") {
                                 nav.navigate(Routes.SHIZUKU)
                             },
@@ -141,7 +160,31 @@ fun BlindiApp() {
                 AppListRoute(entry.arguments?.getString("filter"), onBack = back, onOpenApp = openApp)
             }
             composable(Routes.APP_DETAIL) { entry ->
-                AppDetailRoute(entry.arguments?.getString("pkg").orEmpty(), onBack = back, onOpenShizuku = { nav.navigate(Routes.SHIZUKU) })
+                AppDetailRoute(
+                    entry.arguments?.getString("pkg").orEmpty(),
+                    onBack = back,
+                    onOpenShizuku = { nav.navigate(Routes.SHIZUKU) },
+                    extraActions = { app ->
+                        AlternativeCatalog.replacementFor(app.packageName)?.alternatives?.forEach { alt ->
+                            TextButton(onClick = { nav.navigate(Routes.alternative(alt, app.packageName)) }) {
+                                Text("Open-source alternative: ${AlternativeCatalog.app(alt)?.name ?: alt}")
+                            }
+                        }
+                    },
+                )
+            }
+            composable(Routes.ALTERNATIVES) {
+                AlternativesRoute(onBack = back, onOpenAlternative = { pkg, vs -> nav.navigate(Routes.alternative(pkg, vs)) })
+            }
+            composable(
+                Routes.ALTERNATIVE,
+                arguments = listOf(navArgument("vs") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { entry ->
+                AlternativeDetailRoute(entry.arguments?.getString("pkg").orEmpty(), entry.arguments?.getString("vs"), onBack = back)
+            }
+            composable(Routes.MINIMALIST) {
+                val inventory by hiltViewModel<AppsViewModel>().state.collectAsStateWithLifecycle()
+                MinimalistRoute(inventory.inventory?.vendor, onBack = back, onOpenAlternative = { nav.navigate(Routes.alternative(it)) })
             }
             composable(Routes.DEGOOGLE) {
                 DeGoogleRoute(onBack = back, onOpenApp = openApp, onOpenShizuku = { nav.navigate(Routes.SHIZUKU) })
