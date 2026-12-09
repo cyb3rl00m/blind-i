@@ -1,0 +1,75 @@
+# BLIND-I User Guide
+
+## First start
+
+BLIND-I scans the phone the first time you open it. Nothing leaves the device. The **Home** tab then shows:
+
+- **Privacy score** – points from checks BLIND-I could verify. Tap *How this score is calculated* to see every point and what was not counted. Save the full report as Markdown from there.
+- **Device checks** that need attention, with buttons to the right Android settings screen.
+- **Apps** – how many of your apps contain trackers or hold broad permissions.
+
+Tap **Scan again** after changing settings.
+
+## Reading the tags
+
+| Tag | Meaning |
+|---|---|
+| VERIFIED | Reported by a public Android API |
+| DETECTED | Observed indirectly, for example an installed package |
+| INFERRED | BLIND-I's judgement from rules; may be wrong |
+| UNKNOWN | BLIND-I tried and could not read it |
+| UNSUPPORTED | Not available on this phone or Android version |
+
+## Reducing Google and manufacturer apps
+
+1. Set up Shizuku (README → Shizuku setup).
+2. Open **Apps → De-Google center**. Start with *safe candidates*.
+3. Tap an app, read *What it is* and *If disabled or removed*, then tap **Disable**.
+4. If something stops working: **Settings → Change history → Undo**, or Android Settings → Apps → the app → Enable.
+
+*Uninstall for this user* hides the app more completely but keeps its data; **Restore** brings it back. A factory reset restores everything.
+
+BLIND-I never offers changes to critical components (Play Services, telephony, emergency alerts, your current home screen, phone, SMS and keyboard apps).
+
+## Privacy profiles
+
+**Privacy → Privacy profiles** builds a plan for your phone:
+
+- *Balanced* – disables manufacturer and partner bloat rated safe, sets Quad9 Private DNS, suggests a few alternatives.
+- *Strict* – also optional Google apps, Mullvad DNS with ad and tracker blocking, all permission reviews and alternatives.
+- *Maximum Privacy* – also apps rated *review first* (not preselected; tick each one deliberately) and security settings fixes.
+
+Check the list, tap **Review and apply**, read the summary and confirm. Results appear below; each change is in the history.
+
+## Encrypted DNS and DNS filtering
+
+- **Private DNS** encrypts lookups to the provider you choose. Copy a hostname and paste it in the setting shown for your phone, or tap **Apply** with Shizuku.
+- **DNS filtering** blocks tracker domains for every app, on the phone. Turn it on, allow the VPN request, and if an app breaks, allow its domain from *Recently blocked*. Use Private DNS *Automatic* or *Off* while filtering. On Xiaomi, OPPO, vivo and some Samsung phones set BLIND-I's battery usage to *Unrestricted*.
+
+## Open-source alternatives
+
+**Apps → Open-source alternatives** shows replacements for apps on your phone. Tap one to compare, then **Install with F-Droid**. Install F-Droid itself from f-droid.org first. BLIND-I never uninstalls the original; disable it later in the De-Google center if you like.
+
+## Minimalist mode
+
+**Apps → Minimalist mode → Text-only home screen** makes *BLIND-I Home* available. Tap **Choose default home app** and pick it. Long-press an app in *All apps* to add it to the home screen or hide it. To switch back, choose your old launcher in the same chooser.
+
+## Encrypted vault
+
+**Security → Encrypted vault**
+
+1. Create a passphrase of several words. There is no recovery.
+2. **Add files**. BLIND-I offers to delete the unencrypted originals afterwards.
+3. **View** images inside the vault, **Export** to save a decrypted copy, **Delete** to remove.
+
+The vault locks when you leave it. After five wrong passphrases you must wait, starting at 30 seconds. If the phone is reset, vault files cannot be recovered.
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| Shizuku shows "not running" | Start Shizuku again (it stops after every reboot) |
+| A change shows FAILED | The manufacturer blocks it; the message shows Android's reason. See the Shizuku notes for your phone |
+| A change shows UNVERIFIED | The command ran but Android did not report the new state; scan again |
+| Websites stop loading | Turn off DNS filtering or set Private DNS to Automatic |
+| Vault says the key is lost | The phone's secure key was removed (reset); the files cannot be recovered |

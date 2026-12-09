@@ -1,68 +1,62 @@
 # BLIND-I Architecture
 
-Clean Architecture with MVVM, split into Gradle modules so that platform access, security code and UI stay separate and auditable.
+Clean Architecture with MVVM, split into Gradle modules so platform access, privileged code, security code and UI stay separate and auditable.
 
 ## Modules
 
 ```
-app                  Application, MainActivity, navigation, launcher icon, manifest
-core/model           Pure Kotlin domain types: Finding, Verification, Assessment, DeviceAudit, OperationRecord
-core/ui              Theme (palette, type, shapes) and shared composables
-core/device          Unprivileged Android platform access + pure assessment rules
-core/database        Room database and repositories
-feature/dashboard    Home screen
-feature/security     Security audit screen
-feature/settings     Settings, app self-report, change history
+app                  Application, MainActivity, navigation graph, launcher icon, backup rules
+core/model           Pure Kotlin domain types (findings, apps, vendors, history)
+core/ui              Theme, shared composables, confirmation dialog, intent helpers
+core/device          Unprivileged device security reads + pure assessment rules
+core/apps            App inventory, OEM package catalogue, trackers, score, report,
+                     package operations, alternatives catalogue, profile planner
+core/shizuku         Everything privileged: Shizuku client, AIDL, UserService, command builder
+core/dnsfilter       Local DNS-filter VpnService, DNS packet handling, blocklists
+core/vault           Vault cryptography, storage, Keystore wrapper, session holder
+core/database        Room: operation history
+feature/dashboard    Home, score, report
+feature/privacy      Hub, profiles, permission audit, trackers, Private DNS, DNS filtering
+feature/apps         Hub, app list/detail, De-Google center, alternatives, Shizuku screen
+feature/minimalist   Optional HOME activity and minimalist guidance
+feature/security     Security audit
+feature/vault        Vault screens
+feature/settings     Self-report, change history with undo, licence
 ```
 
-Planned modules, created when they get real code: `core/shizuku` (all privileged calls, Phase 3), `core/network` (Phase 5/6), `core/security` and `feature/vault` (Phase 8), `feature/degoogle`, `feature/trackers`, `feature/appcatalog`, `feature/minimalist`.
+Dependency direction: `app → feature/* → core/*`. Feature modules never depend on each other; the app module wires cross-feature navigation through callbacks.
 
-Dependency direction: `app → feature/* → core/*`. Feature modules never depend on each other. `core/model` depends on nothing.
+## Key flows
 
-## Data flow of a scan
+**Scan.** `AndroidSecuritySnapshotSource` and `AndroidAppInventorySource` read the platform; each read fails independently. Pure objects (`SecurityAssessor`, `AppAnalyzer`, `PackageCatalog`, `TrackerCatalog`, `PrivacyScoreCalculator`) turn raw values into findings, classifications and the score. Singleton repositories expose `StateFlow`s that every screen shares.
 
-```
-AndroidSecuritySnapshotSource      reads platform APIs, each read isolated; failures become null
-        │ SecuritySnapshot (raw values)
-        ▼
-SecurityAssessor (pure Kotlin)     turns values into Findings with explanation, Verification, Assessment
-        │ List<Finding>
-        ▼
-DefaultDeviceAuditRepository       singleton; serialises scans; keeps last real audit on failure
-        │ StateFlow<AuditState>
-        ▼
-Dashboard / Security ViewModels    thin; trigger first scan, expose state
-        ▼
-Compose screens
-```
+**Package change.** UI → `PackageActionsViewModel` → `PackageOperations` (refuses destructive actions on CRITICAL packages) → `PrivilegedGateway` (`ShizukuManager`) → Shizuku UserService `PrivilegedService` → `PrivilegedCommands` (validated argument list) → `ProcessBuilder`. Afterwards the inventory is re-read and the result is recorded as SUCCESS, UNVERIFIED or FAILED. Undo maps DISABLE→ENABLE and UNINSTALL_USER→RESTORE.
 
-Rules enforced in code and tests:
+**DNS filtering.** `VpnService.prepare` consent → `DnsFilterVpnService` builds a TUN with one /32 route to the virtual DNS server `10.111.222.2`. Packets are parsed by `DnsPacket` (bounds-checked IPv4/UDP/DNS), matched by `DomainMatcher` (suffix match, allowlist wins), answered with NXDOMAIN or forwarded on a protected socket.
 
-- A value that could not be read is `UNKNOWN` with assessment `INFO`. It never counts as good (`SecurityAssessorTest.unreadableValues_neverEarnAGoodAssessment`).
-- A failed scan reports an error and keeps the previous real audit. It never fills in data.
-- BLIND-I does not change system settings itself in Phase 1. Findings link to the system screen.
+**Vault.** See docs/THREAT_MODEL.md. `VaultStore` (files, meta, lockout) and `VaultCrypto` (primitives) are plain Kotlin and tested on the JVM with a fake key wrapper; `KeystoreKeyWrapper` is the Android layer.
+
+## Design rules enforced in code and tests
+
+- Unknown or unsupported values are INFO, never GOOD; the score excludes them.
+- Manufacturer catalogue entries apply only to that manufacturer; unlisted system packages are UNKNOWN.
+- Live system-role holders and BLIND-I itself are CRITICAL regardless of the catalogue.
+- No privileged API accepts free-form commands; package, permission and hostname inputs are validated twice (app side and service side).
+- A command that exits 0 but leaves Android in the old state is UNVERIFIED, not success.
+- No plaintext vault data touches disk; names live in the encrypted index.
 
 ## Key decisions
 
 | Decision | Reason |
 |---|---|
-| Hilt for DI, KSP for code generation | Standard, maintained, compile-time checked |
-| Room for local data | Operation history must survive restarts and be queryable |
-| String routes in Navigation Compose | Avoids adding the serialization plugin for five fixed routes |
-| Custom vector nav icons | Consistent minimalist stroke style; avoids the large icons library |
-| No `INTERNET` permission yet | The strongest proof that nothing leaves the device |
-| `allowBackup=false` and data-extraction rules excluding everything | Future vault keys and history must not leave the device through backups |
-| minSdk 26 | Covers almost all active devices; `java.time` and adaptive icons available. Newer features are gated per check |
-| AGP 8.13.2 / Gradle 8.14.3 / Kotlin 2.2.21 / KSP 2.2.21-2.0.4 | A well-tested combination. AGP 9.x is newer but changes Kotlin integration; migration is a tracked follow-up |
+| Shizuku UserService running `pm`/`settings` | Stable, documented CLIs; avoids hidden-API reflection and any hidden-API bypass |
+| HttpsURLConnection for the single blocklist download | No extra dependency for one user-initiated GET |
+| F-Droid handoff instead of own APK downloader | F-Droid verifies its signed index and APK signatures; BLIND-I never handles APKs |
+| PBKDF2 (platform) + Keystore wrap instead of Argon2 library | Audited platform primitives only; the Keystore layer forces guessing onto the device, where lockout applies |
+| SharedPreferences for small settings, Room for history | Avoids a schema migration for simple key-value data |
+| AGP 8.13.2 / Gradle 8.14.3 / Kotlin 2.2.21 / KSP 2.2.21-2.0.4 | Well-tested combination; AGP 9 migration tracked in ROADMAP |
 | Robolectric for UI and Room tests | Runs in CI without an emulator |
 
 ## Testing
 
-`./gradlew testDebugUnitTest` runs:
-
-- `core/device`: assessor rules and repository behaviour (pure JVM)
-- `core/database`: Room repository (Robolectric)
-- `feature/dashboard`: ViewModel scan behaviour
-- `app`: Hilt + Compose navigation and Settings content (Robolectric)
-
-Instrumented tests on real devices are added with Shizuku in Phase 3.
+`./gradlew testDebugUnitTest` runs JVM and Robolectric tests for: assessment rules, repositories, vendor detection, catalogue safety rules, tracker detection, permission heuristics, score, report, package operations (verification, refusal, undo), Shizuku command validation and injection attempts, DNS packet parsing/answers, blocklist parsing and matching, vault crypto (chunk boundaries, tampering, truncation, wrong key, wrong entry), lockout, passphrase policy, profile planner safety, launcher lists, ViewModels and navigation.

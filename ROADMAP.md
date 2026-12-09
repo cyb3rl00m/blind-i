@@ -1,59 +1,49 @@
 # BLIND-I Roadmap
 
-A feature is **done** only when its logic, error handling and tests work, not when its screen exists.
+A feature is **done** only when its logic, error handling and tests work, not when its screen exists. Every phase below passed CI (build, unit tests, lint, R8 release build).
 
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Repository inspection, technical plan, documentation | Done |
-| 1 | Application foundation | Done — CI green, 19 tests passing, 0 lint errors |
-| 2 | Device scanner and privacy dashboard | Next |
-| 3 | Shizuku integration | Planned |
-| 4 | De-Google center | Planned |
-| 5 | Tracker defense | Planned |
-| 6 | Open-source app center | Planned |
-| 7 | Minimalist mode | Planned |
-| 8 | Security center and vault | Planned |
-| 9 | Privacy profiles and reporting | Planned |
-| 10 | Final quality and release | Planned |
+| 1 | Application foundation | Done |
+| 2 | Device scanner and privacy dashboard | Done |
+| 3 | Shizuku integration | Done |
+| 4 | De-Google center | Done |
+| 5 | Tracker defense | Done |
+| 6 | Open-source app center | Done |
+| 7 | Minimalist mode | Done |
+| 8 | Security center and vault | Done — independent security review pending |
+| 9 | Privacy profiles and reporting | Done |
+| 10 | Final quality and release | v0.9.0 beta — device testing pending |
 
-## Phase 0 — Inspection and plan (done)
+## What each phase delivered
 
-- Repository was empty; started a new project.
-- Build environment: this development session cannot reach Maven Central or Google Maven, so **GitHub Actions is the build machine** (`.github/workflows/android.yml`). Every push builds, runs unit tests and lint, and uploads a debug APK.
-- Documentation: README, PROJECT_SPEC, ARCHITECTURE, SECURITY, docs/THREAT_MODEL, docs/ANDROID_LIMITATIONS.
+**1 – Foundation.** Multi-module Gradle project, Compose + Material 3 with the BLIND-I palette, adaptive and monochrome launcher icon traced from the logo, five-tab navigation, Room database.
 
-## Phase 1 — Foundation (done)
+**2 – Scanner and dashboard.** App inventory via `QUERY_ALL_PACKAGES`; permission audit for 14 sensitive groups; tracker SDK detection from manifest components and meta-data (27 signatures); Google identification by namespace (never a removal reason); explainable 0–100 score that excludes unverifiable checks; Markdown report.
 
-- [x] Multi-module Gradle project (Kotlin DSL, version catalog)
-- [x] Kotlin, Jetpack Compose, Material 3 with the BLIND-I palette, dark only
-- [x] Launcher icon (adaptive + monochrome) traced from the supplied logo; launcher name `BLINDI`
-- [x] Bottom navigation: Home, Privacy, Apps, Security, Settings
-- [x] Device security audit from public APIs, each finding tagged with how it is known
-- [x] Dashboard: summary, items needing attention, rescan, honest "score not yet calculated" panel
-- [x] Security screen: all checks, explanations, buttons to system settings, list of what is *not* checked
-- [x] Settings: requested permissions and backup status read from the installed package, change history, about
-- [x] Room database with the operation-history table (written to from Phase 4)
-- [x] Tests: assessor rules, repository, ViewModel, Room, Robolectric navigation
-- [x] Backups disabled; data excluded from cloud backup and device transfer
-- [ ] Verified on a physical device (needs the owner: install the CI APK)
+**3 – Shizuku.** Official Shizuku API 13.1.5; status (not installed, not running, outdated, needs permission, denied, ready with uid); permission requested only on user tap; Shizuku UserService exposing six fixed operations that run `pm`/`settings` as argument lists, never through a shell; strict input validation and a protected-package list; binder-death handling.
 
-## Phase 2 — Device scanner and privacy dashboard (next)
+**4 – De-Google center.** Curated catalogue for Google, Android core, partner apps and Samsung, Xiaomi/Redmi/POCO, Motorola, OPPO/realme/OnePlus and vivo/iQOO, applied only on matching devices; live system-role protection (home, phone, SMS, keyboard, WebView, device admins); disable / enable / uninstall for user (data kept) / restore; result verified against Android after each change; operation history with undo.
 
-- App inventory through a justified package-visibility strategy (see docs/ANDROID_LIMITATIONS.md)
-- Permission audit: location, camera, microphone, contacts, SMS, phone, nearby devices, notifications, background location
-- Google package identification (by signing certificate and curated package list, never by name substring)
-- Explainable privacy score: only verified checks count, every point shown
-- Privacy report screen
+**5 – Tracker defense.** Private DNS screen with AdGuard, Mullvad, NextDNS, Quad9, per-manufacturer menu path and Shizuku apply with verification; local DNS-filtering `VpnService` that routes only a virtual DNS address, answers blocked names with NXDOMAIN, forwards the rest to Quad9, Mullvad or AdGuard; built-in list, file import, HTTPS download (StevenBlack), allowlist; in-memory statistics only.
 
-## Later phases
+**6 – Open-source app center.** 23 catalogue apps with licence, repository, source and privacy notes (source-available apps labelled as such); 16 replacement mappings across manufacturers; suggestions from the inventory; side-by-side comparison; installation handed to F-Droid (or a compatible client), never a direct APK download.
 
-See PROJECT_SPEC.md sections 5 and 10 for the full requirements of Phases 3–10.
+**7 – Minimalist mode.** Optional text-only HOME activity, disabled until enabled and chosen in Android's own chooser; favourites, hidden apps, search; greyscale and notification guidance; links to Olauncher and Arcticons.
 
-## Technical follow-ups
+**8 – Vault.** AES-256-GCM STREAM file encryption, per-file keys, encrypted index (no plaintext names), master key wrapped by a calibrated PBKDF2-HMAC-SHA256 key (≥210,000 iterations) and a non-exportable Keystore key (StrongBox when available), lockout with exponential delay, FLAG_SECURE, lock on leave/background, in-memory previews, export, passphrase change, delete. Design: docs/THREAT_MODEL.md.
 
-- Migrate the toolchain. CI lint (Dec 2026) reports newer stable versions: AGP 9.5.3, Kotlin 2.5.0,
-  Compose BOM 2026.12.00, Hilt 2.61, Room 2.8.5, Lifecycle 2.11.1, Navigation 2.10.2, core-ktx 1.19.1.
-  AGP 9 has built-in Kotlin (drop the `kotlin-android` plugin) and is needed for targetSdk 37.
-  Do it as one dedicated change with a green CI run before Phase 2 grows the codebase.
-- Move user-visible strings to resources for translation (German and Bulgarian are natural first languages).
-- Commit the generated Room schema (`core/database/schemas/`) from the first successful build.
+**9 – Profiles and reporting.** Balanced, Strict and Maximum Privacy plans built from the device's own classification; preview grouped into reversible, uncertain, manual and unsupported; uncertain items never preselected; explicit confirmation; per-item results; history and report.
+
+**10 – Release.** R8-shrunk release build in CI; tag-triggered signed release workflow with signature verification and SHA-256; release notes; user guide.
+
+## Open items
+
+- **Physical-device verification** on Samsung, Xiaomi/Redmi, Pixel, Motorola, OPPO and vivo, especially Shizuku operations and DNS filtering under manufacturer battery managers.
+- **Independent security review of the vault** before calling it production-ready.
+- **Duress passphrase for the vault**: design only after that review (see threat model). System-wide duress PIN stays unsupported.
+- **Toolchain upgrade**: CI lint reports AGP 9.5, Kotlin 2.5, Compose BOM 2026.12, Hilt 2.61 as newer stable versions. AGP 9 removes the `kotlin-android` plugin and enables targetSdk 37; do it as one dedicated change.
+- **Translations**: move user-visible strings to resources (German and Bulgarian first).
+- **Encrypted vault backup** that can be restored on another phone (needs a passphrase-only key path; part of the security review).
+- **Tracker detection from DEX code** (Exodus-style class scanning) to catch SDKs that register no manifest components.
