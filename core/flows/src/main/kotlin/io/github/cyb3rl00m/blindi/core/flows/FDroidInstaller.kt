@@ -123,14 +123,14 @@ class FDroidInstaller @Inject constructor(
 
     private fun verify(apk: File) {
         val pm = context.packageManager
-        val info: PackageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val info: PackageInfo = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             pm.getPackageArchiveInfo(apk.path, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
         } else {
             @Suppress("DEPRECATION")
             pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNATURES)
-        } ?: throw IOException("The download is not a valid APK")
+        }) ?: throw IOException("The download is not a valid APK")
         val certs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             info.signingInfo?.apkContentsSigners?.map { it.toByteArray() }.orEmpty()
         } else {

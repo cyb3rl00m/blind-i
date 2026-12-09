@@ -5,23 +5,26 @@ Clean Architecture with MVVM, split into Gradle modules so platform access, priv
 ## Modules
 
 ```
-app                  Application, MainActivity, navigation graph, launcher icon, backup rules
+app                  Application, MainActivity (splash → setup → app), five-tab navigation, launcher icon, backup rules
 core/model           Pure Kotlin domain types (findings, apps, vendors, history)
-core/ui              Theme, shared composables, confirmation dialog, intent helpers
+core/ui              Theme, shared composables, cards, segmented tabs, launch animation, confirmation dialog, intent helpers
 core/device          Unprivileged device security reads + pure assessment rules
 core/apps            App inventory, OEM package catalogue, trackers, score, report,
                      package operations, alternatives catalogue, profile planner
 core/shizuku         Everything privileged: Shizuku client, AIDL, UserService, command builder
-core/dnsfilter       Local DNS-filter VpnService, DNS packet handling, blocklists
+core/dnsfilter       Secure DNS presets, local DNS-over-HTTPS VpnService, DNS packet handling, blocklists
 core/vault           Vault cryptography, storage, Keystore wrapper, session holder
 core/database        Room: operation history
+core/flows           Panels shared by the setup wizard and the tabs: Shizuku, F-Droid install,
+                     replace flow, tracking, secure DNS, profile, VPN, launcher, vault setup
 feature/dashboard    Home, score, report
-feature/privacy      Hub, profiles, permission audit, trackers, Private DNS, DNS filtering
-feature/apps         Hub, app list/detail, De-Google center, alternatives, Shizuku screen
+feature/privacy      Privacy tab, profiles, permission audit (Permissions tab), trackers, Private DNS, blocklists
+feature/apps         Apps tab, app list/detail, De-Google center, alternatives, Shizuku screen
 feature/minimalist   Optional HOME activity and minimalist guidance
 feature/security     Security audit
-feature/vault        Vault screens
-feature/settings     Self-report, change history with undo, licence
+feature/vault        Vault tab: files, photos, notes, hidden apps
+feature/settings     Self-report, change history with undo, licence, re-run setup
+feature/onboarding   First-run setup wizard
 ```
 
 Dependency direction: `app → feature/* → core/*`. Feature modules never depend on each other; the app module wires cross-feature navigation through callbacks.
@@ -32,7 +35,7 @@ Dependency direction: `app → feature/* → core/*`. Feature modules never depe
 
 **Package change.** UI → `PackageActionsViewModel` → `PackageOperations` (refuses destructive actions on CRITICAL packages) → `PrivilegedGateway` (`ShizukuManager`) → Shizuku UserService `PrivilegedService` → `PrivilegedCommands` (validated argument list) → `ProcessBuilder`. Afterwards the inventory is re-read and the result is recorded as SUCCESS, UNVERIFIED or FAILED. Undo maps DISABLE→ENABLE and UNINSTALL_USER→RESTORE.
 
-**DNS filtering.** `VpnService.prepare` consent → `DnsFilterVpnService` builds a TUN with one /32 route to the virtual DNS server `10.111.222.2`. Packets are parsed by `DnsPacket` (bounds-checked IPv4/UDP/DNS), matched by `DomainMatcher` (suffix match, allowlist wins), answered with NXDOMAIN or forwarded on a protected socket.
+**DNS filtering.** `VpnService.prepare` consent → `DnsFilterVpnService` builds a TUN with one /32 route to the virtual DNS server `10.111.222.2`. Packets are parsed by `DnsPacket` (bounds-checked IPv4/UDP/DNS), matched by `DomainMatcher` (suffix match, allowlist wins), answered with NXDOMAIN or forwarded to the chosen preset over DNS-over-HTTPS (OkHttp, HTTP/2). BLIND-I excludes itself from its own VPN, so its DoH requests leave directly. A failed lookup is answered with SERVFAIL.
 
 **Vault.** See docs/THREAT_MODEL.md. `VaultStore` (files, meta, lockout) and `VaultCrypto` (primitives) are plain Kotlin and tested on the JVM with a fake key wrapper; `KeystoreKeyWrapper` is the Android layer.
 

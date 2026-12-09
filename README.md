@@ -11,7 +11,7 @@ BLIND-I shows what your phone is really doing for your privacy and security, and
 
 It is **an ordinary app**, not a custom ROM. It works without root. [Shizuku](https://shizuku.rikka.app/) unlocks optional system changes (disabling apps, revoking permissions, setting Private DNS); everything else works without it.
 
-> **Status: v0.9.0 beta.** All planned features are implemented and covered by automated tests, but not yet verified on physical phones of every manufacturer. Please report problems with your device model.
+> **Status: v0.10.0 beta.** All planned features are implemented and covered by automated tests, but not yet verified on physical phones of every manufacturer. Please report problems with your device model.
 
 ## Principles
 
@@ -38,25 +38,28 @@ A manufacturer's list is never applied to another manufacturer's phone. Unknown 
 
 ## Features
 
-**Home** – explainable privacy score (0–100) that counts only verifiable checks and shows every point; device summary; apps with trackers or broad permissions; Markdown privacy report.
+**First start.** The eye opens, the slash strikes it, and the setup wizard walks you through: Shizuku, BLIND-I's permissions, installs from unknown sources, a verified F-Droid install, replacing apps with open-source ones, tracking protection, secure DNS, a privacy profile, a private VPN, a minimalist launcher and the encrypted vault. Every step can be skipped and run again later from **Home → ⚙ → Run the setup again**.
 
-**Privacy**
-- *Privacy profiles* – Balanced, Strict and Maximum Privacy plans built for this phone, previewed as reversible, uncertain, manual and unsupported items before anything is applied.
-- *Permission audit* – which apps hold location, background location, camera, microphone, contacts, SMS, phone, call log, calendar, nearby devices, notifications, body sensors, activity and media.
-- *Trackers* – known advertising, analytics, attribution and crash-reporting SDKs (AdMob, Firebase Analytics, Facebook, AppsFlyer, Adjust, AppLovin, Unity Ads and 20 more) with the manifest evidence.
-- *Private DNS* – current state, AdGuard, Mullvad, NextDNS and Quad9 explained, the exact menu path for your phone, and one-tap apply with Shizuku.
-- *DNS filtering* – optional local VPN that answers only DNS: blocks tracker domains for every app, built-in list plus imported or downloaded hosts lists, allowlist, live counters.
+Five tabs:
+
+**Home** – live status (secure DNS, Shizuku, F-Droid), explainable privacy score (0–100) that counts only verifiable checks, device summary, privacy report. The gear opens the security audit and settings (change history with undo, what BLIND-I requests, licence).
 
 **Apps**
-- *Installed apps* – every package with risk class, permissions, trackers, installer; search and filters.
-- *De-Google center* – Google and manufacturer apps grouped into safe candidates, review first and keep. Disable, enable, uninstall for the current user and restore via Shizuku, each with confirmation and undo.
-- *Open-source alternatives* – "Google Photos detected → Fossify Gallery", side-by-side comparison, licence and source; installation is handed to F-Droid.
-- *Minimalist mode* – optional text-only home screen (BLIND-I Home), greyscale and notification guidance.
-- *Shizuku* – status, authorisation, diagnostics and manufacturer notes.
+- *Replace* – apps on this phone with open-source alternatives. **Replace** installs the alternative through F-Droid, makes it the default where Android allows (browser, phone, SMS, keyboard) and then removes the old app: user apps through Android's uninstall dialog, preinstalled apps for your user through Shizuku. Choose another alternative or keep the app.
+- *Remove* – the De-Google center: Google and manufacturer apps grouped into safe candidates, review first and keep. Disable, uninstall for the current user and restore, each with confirmation and undo.
+- *All apps* – every package with risk class, permissions, trackers and installer.
+- Catalogue, minimalist mode and Shizuku diagnostics.
 
-**Security** – audit of Android version, patch age, screen lock, encryption, developer options, USB debugging, Private DNS and Shizuku, with links to the right settings; **encrypted vault** for selected files.
+**Privacy**
+- *Secure DNS* – pick a free encrypted DNS service (AdGuard, DNS4EU ad-blocking, Quad9, DNS4EU, NextDNS) and apply it in one tap. With Shizuku and no blocking it is set as Android's Private DNS; otherwise BLIND-I runs a local DNS-over-HTTPS resolver that can also block tracker domains for every app.
+- *Tracking* – tracking services on this phone, including manufacturer analytics and Google services, disabled by your choice. Disabling Google Play services is possible but marked as expert: many apps stop working.
+- *Profile* – Balanced, Strict and Maximum Privacy plans built for this phone, previewed before anything is applied.
+- *VPN* – private VPN apps (Mullvad VPN, Proton VPN) and RethinkDNS, installed from F-Droid or their official sources.
+- Tracker SDKs inside apps, blocklists and allowlist, manual Private DNS.
 
-**Settings** – what BLIND-I itself requests (read from its installed package), backup status, change history with undo, licence.
+**Permissions** – which apps hold location, background location, camera, microphone, contacts, SMS, phone, call log, calendar, nearby devices, notifications, body sensors, activity and media. Revoke a permission right there with Shizuku, or jump to Android settings.
+
+**Vault** – *Files*, *Photos*, *Notes* and *Hidden apps*, encrypted on the phone with AES-256-GCM. Notes are written inside the vault. Hidden apps are turned off for your user (Shizuku), so they leave the launcher; the list of hidden apps is encrypted too.
 
 ## Install
 
@@ -72,7 +75,7 @@ More detail: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 1. Install Shizuku from [shizuku.rikka.app](https://shizuku.rikka.app/download/).
 2. Start it: on Android 11+ with *Wireless debugging* (no computer needed), otherwise with ADB from a computer. Follow the [official guide](https://shizuku.rikka.app/guide/setup/).
 3. Manufacturer extras: Samsung – turn off Auto Blocker for USB; Xiaomi/Redmi/POCO – enable "USB debugging (Security settings)"; OPPO/realme/OnePlus – enable "Disable permission monitoring".
-4. In BLIND-I open **Apps → Shizuku → Authorise BLIND-I**.
+4. In BLIND-I tap the Shizuku status on **Home** (or **Apps → Shizuku**) and **Authorise BLIND-I**. The setup wizard shows these steps for your phone.
 
 Shizuku runs with ADB identity, not root, and stops after a reboot unless the phone is rooted.
 
@@ -82,7 +85,9 @@ Shizuku runs with ADB identity, not root, and stops after a reboot unless the ph
 |---|---|
 | `QUERY_ALL_PACKAGES` | See every installed app for the inventory, permission audit and tracker scan. |
 | `ACCESS_NETWORK_STATE` | Read the Private DNS state of the current network. |
-| `INTERNET` | Forward allowed DNS lookups while DNS filtering is on; download a blocklist when you ask. |
+| `INTERNET` | Send DNS lookups to the secure DNS service you chose; download a blocklist or F-Droid when you ask. |
+| `REQUEST_INSTALL_PACKAGES` | Install F-Droid after checking its signing certificate. Android asks you first. |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Ask, during setup, to keep secure DNS running on phones with aggressive battery savers. |
 
 The VPN service, launcher activity and Shizuku provider are protected by system permissions and are inactive until you turn the feature on.
 

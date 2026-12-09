@@ -15,6 +15,7 @@ A feature is **done** only when its logic, error handling and tests work, not wh
 | 8 | Security center and vault | Done — independent security review pending |
 | 9 | Privacy profiles and reporting | Done |
 | 10 | Final quality and release | v0.9.0 beta — device testing pending |
+| 11 | Setup wizard, navigation redesign, secure DNS presets, replace flow, vault notes and hidden apps | v0.10.0 beta |
 
 ## What each phase delivered
 
@@ -26,7 +27,7 @@ A feature is **done** only when its logic, error handling and tests work, not wh
 
 **4 – De-Google center.** Curated catalogue for Google, Android core, partner apps and Samsung, Xiaomi/Redmi/POCO, Motorola, OPPO/realme/OnePlus and vivo/iQOO, applied only on matching devices; live system-role protection (home, phone, SMS, keyboard, WebView, device admins); disable / enable / uninstall for user (data kept) / restore; result verified against Android after each change; operation history with undo.
 
-**5 – Tracker defense.** Private DNS screen with AdGuard, Mullvad, NextDNS, Quad9, per-manufacturer menu path and Shizuku apply with verification; local DNS-filtering `VpnService` that routes only a virtual DNS address, answers blocked names with NXDOMAIN, forwards the rest to Quad9, Mullvad or AdGuard; built-in list, file import, HTTPS download (StevenBlack), allowlist; in-memory statistics only.
+**5 – Tracker defense.** Private DNS screen with AdGuard, Mullvad, NextDNS, Quad9, per-manufacturer menu path and Shizuku apply with verification; local DNS-filtering `VpnService` that routes only a virtual DNS address, answers blocked names with NXDOMAIN, forwards the rest to Quad9, Mullvad or AdGuard; built-in list, file import, HTTPS download (StevenBlack), allowlist; in-memory statistics only. (Mullvad DNS was removed in phase 11 after the service was discontinued.)
 
 **6 – Open-source app center.** 23 catalogue apps with licence, repository, source and privacy notes (source-available apps labelled as such); 16 replacement mappings across manufacturers; suggestions from the inventory; side-by-side comparison; installation handed to F-Droid (or a compatible client), never a direct APK download.
 
@@ -35,6 +36,8 @@ A feature is **done** only when its logic, error handling and tests work, not wh
 **8 – Vault.** AES-256-GCM STREAM file encryption, per-file keys, encrypted index (no plaintext names), master key wrapped by a calibrated PBKDF2-HMAC-SHA256 key (≥210,000 iterations) and a non-exportable Keystore key (StrongBox when available), lockout with exponential delay, FLAG_SECURE, lock on leave/background, in-memory previews, export, passphrase change, delete. Design: docs/THREAT_MODEL.md.
 
 **9 – Profiles and reporting.** Balanced, Strict and Maximum Privacy plans built from the device's own classification; preview grouped into reversible, uncertain, manual and unsupported; uncertain items never preselected; explicit confirmation; per-item results; history and report.
+
+**11 – Guided setup.** Launch animation; 12-slide setup wizard; five tabs (Home, Apps, Privacy, Permissions, Vault); one-tap secure DNS presets with DNS-over-HTTPS; replace flow (F-Droid install, default app, removal); tracking protection including Google services as expert items; inline permission revoke; vault photos, notes and hidden apps.
 
 **10 – Release.** R8-shrunk release build in CI; tag-triggered signed release workflow with signature verification and SHA-256; release notes; user guide.
 
