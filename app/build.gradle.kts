@@ -16,14 +16,28 @@ android {
         applicationId = "io.github.cyb3rl00m.blindi"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 9
+        versionName = "0.9.0"
+    }
+
+    // Release signing comes only from environment variables (CI secrets). No key material is in the repository.
+    val keystorePath: String? = System.getenv("BLINDI_KEYSTORE_FILE")
+    signingConfigs {
+        create("release") {
+            if (keystorePath != null) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("BLINDI_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("BLINDI_KEY_ALIAS")
+                keyPassword = System.getenv("BLINDI_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
-            // Shrinking and release signing are configured in Phase 10 (see ROADMAP.md).
-            isMinifyEnabled = false
+            if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

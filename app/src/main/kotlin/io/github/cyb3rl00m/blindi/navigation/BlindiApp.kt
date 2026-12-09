@@ -47,6 +47,7 @@ import io.github.cyb3rl00m.blindi.feature.dashboard.ReportRoute
 import io.github.cyb3rl00m.blindi.feature.privacy.DnsFilterRoute
 import io.github.cyb3rl00m.blindi.feature.privacy.PermissionAuditRoute
 import io.github.cyb3rl00m.blindi.feature.privacy.PrivateDnsRoute
+import io.github.cyb3rl00m.blindi.feature.privacy.ProfilesRoute
 import io.github.cyb3rl00m.blindi.feature.privacy.PrivacyHubEntry
 import io.github.cyb3rl00m.blindi.feature.privacy.PrivacyHubScreen
 import io.github.cyb3rl00m.blindi.feature.privacy.TrackersRoute
@@ -69,6 +70,7 @@ object Routes {
     const val TRACKERS = "privacy/trackers"
     const val PRIVATE_DNS = "privacy/dns"
     const val DNS_FILTER = "privacy/filter"
+    const val PROFILES = "privacy/profiles"
     const val APP_LIST = "apps/list?filter={filter}"
     const val APP_DETAIL = "apps/detail/{pkg}"
     const val DEGOOGLE = "apps/degoogle"
@@ -109,6 +111,9 @@ fun BlindiApp() {
                 Screen("privacy") {
                     PrivacyHubScreen(
                         listOf(
+                            PrivacyHubEntry("Privacy profiles", "Balanced, Strict or Maximum Privacy, previewed for this phone") {
+                                nav.navigate(Routes.PROFILES)
+                            },
                             PrivacyHubEntry("Permission audit", "Apps with location, camera, microphone, SMS and more") {
                                 nav.navigate(Routes.PERMISSIONS)
                             },
@@ -129,6 +134,14 @@ fun BlindiApp() {
             composable(Routes.TRACKERS) { TrackersRoute(onBack = back, onOpenApp = openApp) }
             composable(Routes.PRIVATE_DNS) { PrivateDnsRoute(onBack = back) }
             composable(Routes.DNS_FILTER) { DnsFilterRoute(onBack = back) }
+            composable(Routes.PROFILES) {
+                ProfilesRoute(
+                    onBack = back,
+                    onOpenDnsFilter = { nav.navigate(Routes.DNS_FILTER) },
+                    onOpenAlternative = { nav.navigate(Routes.alternative(it)) },
+                    onOpenShizuku = { nav.navigate(Routes.SHIZUKU) },
+                )
+            }
 
             composable(TopLevelDestination.APPS.route) {
                 Screen("apps") {
