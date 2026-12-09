@@ -24,6 +24,7 @@ dependencies {
     implementation(project(":core:shizuku"))
     implementation(project(":core:database"))
     implementation(libs.okhttp)
+    implementation(libs.androidx.core.ktx)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     api(libs.kotlinx.coroutines.core)

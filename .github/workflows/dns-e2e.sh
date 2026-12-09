@@ -1,27 +1,28 @@
 #!/bin/bash
-# Runs inside the emulator job. Prints evidence; fails if no name resolves through the VPN.
+# Runs inside the emulator job. Fails unless a normal name resolves and a tracker name is blocked
+# through BLIND-I's on-device encrypted DNS.
 set -x
 PKG=io.github.cyb3rl00m.blindi
 SVC=$PKG/io.github.cyb3rl00m.blindi.core.dnsfilter.DnsFilterVpnService
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb root; sleep 5; adb wait-for-device
 adb shell settings get global private_dns_mode
-adb shell getprop net.dns1
-echo "== without VPN"; adb shell ping -c 1 -W 5 f-droid.org
 adb shell appops set $PKG ACTIVATE_VPN allow
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
+# The app must be in the foreground to start its service, as when the user taps the button.
+adb shell am start -W -n $PKG/.MainActivity
+sleep 5
 adb logcat -c
-adb shell am startservice -n $SVC -a io.github.cyb3rl00m.blindi.dns.START
+adb shell am start-foreground-service -n $SVC -a io.github.cyb3rl00m.blindi.dns.START
+sleep 10
+echo "== VPN interface"; adb shell dumpsys connectivity | grep -oE "InterfaceName: tun[0-9]+[^}]{0,200}" | head -3
+echo "== normal name"; adb shell ping -c 1 -W 10 f-droid.org; normal=$?
+echo "== tracker name (expect unknown host)"; adb shell ping -c 1 -W 10 doubleclick.net; tracker=$?
+echo "== logcat"; adb logcat -d | grep -E "BlindiDns|AndroidRuntime|FATAL|blindi" | tail -60
+echo "== restart"
+adb shell am start-foreground-service -n $SVC -a io.github.cyb3rl00m.blindi.dns.START
 sleep 8
-echo "== VPN state"; adb shell dumpsys connectivity | grep -iE "VPN|10.111" | head -20
-ok=0
-for host in f-droid.org codeberg.org example.org; do
-  echo "== resolve $host through VPN"
-  adb shell ping -c 1 -W 8 $host && ok=1
-done
-echo "== logcat"; adb logcat -d | grep -E "BlindiDns|AndroidRuntime|DnsFilter|VpnService|blindi" | tail -60
-echo "== restart (as the app does when settings change)"
-adb shell am startservice -n $SVC -a io.github.cyb3rl00m.blindi.dns.STOP
-adb shell am startservice -n $SVC -a io.github.cyb3rl00m.blindi.dns.START
-sleep 6
-adb shell dumpsys connectivity | grep -ic "10.111" ; adb shell ping -c 1 -W 8 codeberg.org || echo "after restart: FAILED"
-[ $ok = 1 ]
+adb shell ping -c 1 -W 10 codeberg.org; restarted=$?
+# ping exits 2 when the name does not resolve; 0 or 1 (ICMP blocked on CI) means it resolved.
+echo "normal=$normal tracker=$tracker restarted=$restarted"
+[ $normal != 2 ] && [ $tracker = 2 ] && [ $restarted != 2 ]

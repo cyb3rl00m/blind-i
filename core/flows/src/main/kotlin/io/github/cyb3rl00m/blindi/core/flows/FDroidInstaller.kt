@@ -188,6 +188,14 @@ class InstallResultReceiver : BroadcastReceiver() {
  * Opens an app's page in F-Droid (or a compatible client), which verifies and installs it.
  * Returns a sentence describing what happened.
  */
+/** True if [pkg] is installed for the current user. */
+fun Context.isPackageInstalled(pkg: String): Boolean = try {
+    packageManager.getApplicationInfo(pkg, 0)
+    true
+} catch (e: PackageManager.NameNotFoundException) {
+    false
+}
+
 fun Context.openInstallSource(app: OpenSourceApp): String {
     val uri = Uri.parse(app.storePage)
     if (app.source == DistributionSource.FDROID) {

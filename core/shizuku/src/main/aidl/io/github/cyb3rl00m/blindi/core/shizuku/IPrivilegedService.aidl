@@ -16,4 +16,6 @@ interface IPrivilegedService {
     Bundle restorePackage(String packageName, int userId) = 5;
     Bundle revokePermission(String packageName, String permission, int userId) = 6;
     Bundle setPrivateDns(String mode, String hostname) = 7;
+    Bundle setSuspended(String packageName, boolean suspended, int userId) = 8;
+    Bundle forceStop(String packageName, int userId) = 9;
 }

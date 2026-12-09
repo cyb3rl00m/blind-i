@@ -60,4 +60,13 @@ class PrivilegedCommandsTest {
         assertFalse(PrivilegedCommands.looksSuccessful(255, ""))
         assertFalse(PrivilegedCommands.looksSuccessful(0, "java.lang.SecurityException: Shell cannot change component state"))
     }
+
+    @Test
+    fun appLockCommands_validateAndRefuseProtected() {
+        assertEquals(listOf("/system/bin/pm", "suspend", "--user", "0", "org.example.chat"), PrivilegedCommands.suspend("org.example.chat", true, 0))
+        assertEquals("unsuspend", PrivilegedCommands.suspend("org.example.chat", false, 0)[1])
+        assertEquals(listOf("/system/bin/am", "force-stop", "--user", "0", "org.example.chat"), PrivilegedCommands.forceStop("org.example.chat", 0))
+        assertThrows(IllegalArgumentException::class.java) { PrivilegedCommands.suspend("io.github.cyb3rl00m.blindi", true, 0) }
+        assertThrows(IllegalArgumentException::class.java) { PrivilegedCommands.forceStop("a;reboot", 0) }
+    }
 }

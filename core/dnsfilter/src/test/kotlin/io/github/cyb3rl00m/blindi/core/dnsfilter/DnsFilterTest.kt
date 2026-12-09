@@ -109,4 +109,12 @@ class DnsFilterTest {
     fun builtinList_isValid() {
         assertTrue(BuiltinBlocklist.domains.all { HostsParser.isDomain(it) })
     }
+
+    @Test
+    fun probeQuery_parsesBackToTheSameName() {
+        val q = DnsPacket.query("example.com", id = 0x1234)
+        assertEquals("example.com", DnsPacket.questionName(q))
+        assertEquals(0x1234, DnsPacket.id(q))
+        assertEquals(12 + 13 + 4, q.size)
+    }
 }

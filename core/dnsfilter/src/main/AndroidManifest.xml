@@ -6,15 +6,22 @@
         DNS server while DNS filtering is on, and downloading a blocklist on request.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Keeps encrypted DNS running on phones with aggressive battery managers. A silent notification shows it is on. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application>
         <service
             android:name=".DnsFilterVpnService"
             android:exported="false"
+            android:foregroundServiceType="specialUse"
             android:permission="android.permission.BIND_VPN_SERVICE">
             <intent-filter>
                 <action android:name="android.net.VpnService" />
             </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="On-device encrypted DNS (DNS-over-HTTPS) through VpnService, started by the user." />
         </service>
     </application>
 </manifest>

@@ -28,6 +28,11 @@ class PrivilegedService : IPrivilegedService.Stub() {
     override fun revokePermission(packageName: String, permission: String, userId: Int) =
         execute { PrivilegedCommands.revoke(packageName, permission, userId) }
 
+    override fun setSuspended(packageName: String, suspended: Boolean, userId: Int) =
+        execute { PrivilegedCommands.suspend(packageName, suspended, userId) }
+
+    override fun forceStop(packageName: String, userId: Int) = execute { PrivilegedCommands.forceStop(packageName, userId) }
+
     override fun setPrivateDns(mode: String, hostname: String?): Bundle {
         val commands = try {
             PrivilegedCommands.privateDns(PrivilegedCommands.PrivateDnsMode.valueOf(mode), hostname)

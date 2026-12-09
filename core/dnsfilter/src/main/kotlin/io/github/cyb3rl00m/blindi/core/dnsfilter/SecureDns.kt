@@ -7,6 +7,11 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.cyb3rl00m.blindi.core.database.OperationHistoryRepository
 import io.github.cyb3rl00m.blindi.core.shizuku.PrivilegedCommands.PrivateDnsMode
 import io.github.cyb3rl00m.blindi.core.shizuku.PrivilegedGateway
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.net.InetAddress
 import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -48,8 +53,20 @@ class SecureDns @Inject constructor(
                 if (DnsFilterMonitor.status.value.running) DnsFilterMonitor.stop(context)
                 val r = gateway.setPrivateDns(PrivateDnsMode.HOSTNAME, preset.hostname)
                 record(if (r.success) "SUCCESS" else "FAILED", "Private DNS · ${preset.hostname}\n${r.output.take(300)}")
-                if (r.success) SecureDnsResult(true, "${preset.name} is now Android's Private DNS for every network.")
-                else SecureDnsResult(false, "Android refused the change: ${r.output}")
+                when {
+                    !r.success -> SecureDnsResult(false, "Android refused the change: ${r.output}")
+                    resolves() -> SecureDnsResult(true, "${preset.name} is now Android's Private DNS for every network.")
+                    else -> {
+                        // Strict Private DNS that cannot connect breaks every lookup, so undo it at once.
+                        gateway.setPrivateDns(PrivateDnsMode.AUTOMATIC, null)
+                        record("FAILED", "Private DNS · ${preset.hostname} unreachable on this network; set back to automatic")
+                        SecureDnsResult(
+                            false,
+                            "This network blocks Private DNS (DNS-over-TLS, port 853), so BLIND-I set it back to Automatic. " +
+                                "Turn on \"Block trackers on this phone\" to use encrypted DNS over HTTPS instead.",
+                        )
+                    }
+                }
             }
             SecureDnsMode.ON_DEVICE -> {
                 if (vpnConsentIntent() != null) return SecureDnsResult(false, "Allow the VPN request to turn on protection.")
@@ -68,6 +85,18 @@ class SecureDns @Inject constructor(
     }
 
     fun stopOnDevice() = DnsFilterMonitor.stop(context)
+
+    /** True if a name resolves within a few seconds after a DNS change, using the phone's own resolver. */
+    private suspend fun resolves(): Boolean = withContext(Dispatchers.IO) {
+        delay(3_000) // Android needs a moment to switch resolvers.
+        withTimeoutOrNull(12_000) {
+            runCatching { InetAddress.getAllByName(CHECK_HOST).isNotEmpty() }.getOrDefault(false)
+        } ?: false
+    }
+
+    private companion object {
+        const val CHECK_HOST = "f-droid.org"
+    }
 
     private suspend fun record(outcome: String, details: String) {
         history.record(clock.millis(), "android.settings", "PRIVATE_DNS", outcome, "$details\nTo undo: Privacy → Secure DNS.")

@@ -10,6 +10,7 @@ package io.github.cyb3rl00m.blindi.core.shizuku
 object PrivilegedCommands {
     private const val PM = "/system/bin/pm"
     private const val SETTINGS = "/system/bin/settings"
+    private const val AM = "/system/bin/am"
 
     private val identifier = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
     private val hostname = Regex("^(?=.{1,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$")
@@ -51,6 +52,13 @@ object PrivilegedCommands {
         listOf(PM, "uninstall", "-k", "--user", user(userId), changeable(packageName))
 
     fun restore(packageName: String, userId: Int) = listOf(PM, "install-existing", "--user", user(userId), pkg(packageName))
+
+    /** Suspended apps cannot start; App Lock suspends locked apps until they are unlocked in BLIND-I. */
+    fun suspend(packageName: String, suspended: Boolean, userId: Int) =
+        listOf(PM, if (suspended) "suspend" else "unsuspend", "--user", user(userId), changeable(packageName))
+
+    /** Ends every process of the app, so nothing of it stays in memory. */
+    fun forceStop(packageName: String, userId: Int) = listOf(AM, "force-stop", "--user", user(userId), changeable(packageName))
 
     fun revoke(packageName: String, permission: String, userId: Int): List<String> {
         require(identifier.matches(permission)) { "Invalid permission name" }

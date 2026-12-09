@@ -1,6 +1,7 @@
 package io.github.cyb3rl00m.blindi.feature.privacy
 
 import android.app.Activity
+import io.github.cyb3rl00m.blindi.core.flows.OnResume
 import android.content.Context
 import android.net.Uri
 import android.net.VpnService
@@ -156,8 +157,11 @@ fun DnsFilterRoute(onBack: () -> Unit) {
     // Strict mode findings show the provider hostname as their value.
     val strictDns = dns?.value?.contains('.') == true
 
+    // Started on resume: while the consent dialog closes Android may still treat BLIND-I as in the background.
+    var startAfterConsent by remember { mutableStateOf(false) }
+    OnResume { if (startAfterConsent) { startAfterConsent = false; viewModel.start() } }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == Activity.RESULT_OK) viewModel.start()
+        startAfterConsent = it.resultCode == Activity.RESULT_OK
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(viewModel::importFile) }
 

@@ -1,6 +1,13 @@
 package io.github.cyb3rl00m.blindi.core.dnsfilter
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.ServiceInfo
+import android.os.Build
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
@@ -37,19 +44,19 @@ object DnsFilterMonitor {
 
     internal fun update(block: (DnsFilterStatus) -> DnsFilterStatus) = _status.update(block)
 
+    /** Starts protection, or reloads provider and lists if it is already on. */
     fun start(context: Context) {
-        context.startService(Intent(context, DnsFilterVpnService::class.java).setAction(DnsFilterVpnService.ACTION_START))
+        ContextCompat.startForegroundService(context, Intent(context, DnsFilterVpnService::class.java).setAction(DnsFilterVpnService.ACTION_START))
     }
 
     fun stop(context: Context) {
-        context.startService(Intent(context, DnsFilterVpnService::class.java).setAction(DnsFilterVpnService.ACTION_STOP))
+        if (status.value.running) {
+            ContextCompat.startForegroundService(context, Intent(context, DnsFilterVpnService::class.java).setAction(DnsFilterVpnService.ACTION_STOP))
+        }
     }
 
-    /** Applies new settings: the service reloads lists and provider on start. */
-    fun restart(context: Context) {
-        if (status.value.running) stop(context)
-        start(context)
-    }
+    /** Applies new settings. One START both stops the old interface and opens the new one, so the two cannot race. */
+    fun restart(context: Context) = start(context)
 }
 
 @EntryPoint
@@ -71,13 +78,35 @@ class DnsFilterVpnService : VpnService() {
     private val forwarders = Executors.newFixedThreadPool(4)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Foreground first: Android requires it after startForegroundService, and it keeps
+        // battery managers on Xiaomi, OPPO, vivo and Samsung from killing protection.
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), type)
         if (intent?.action == ACTION_STOP) {
             shutdown()
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
-        if (tun == null) startFilter()
+        // START, or a restart by Android after it killed the process: (re)open with the current settings.
+        if (tun != null) shutdown()
+        startFilter()
         return START_STICKY
+    }
+
+    private fun notification(): Notification {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Encrypted DNS", NotificationManager.IMPORTANCE_MIN))
+        }
+        @Suppress("DEPRECATION")
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
+        return builder
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentTitle("Encrypted DNS is on")
+            .setContentText("Only DNS lookups pass through BLIND-I.")
+            .setOngoing(true)
+            .build()
     }
 
     private fun startFilter() {
@@ -105,6 +134,14 @@ class DnsFilterVpnService : VpnService() {
         tun = iface
         DnsFilterMonitor.update { DnsFilterStatus(running = true, provider = info.preset.name, blocking = info.blockTrackers) }
         reader = Thread({ loop(iface, matcher, upstream) }, "blindi-dns").also { it.start() }
+        // Tell the user right away if this network blocks the provider, instead of every site silently failing.
+        forwarders.execute {
+            if (upstream.resolve(DnsPacket.query(PROBE_NAME)) == null && tun === iface) {
+                DnsFilterMonitor.update {
+                    it.copy(error = "${info.preset.name} did not answer over HTTPS. This network may block it; pick another service or turn protection off.")
+                }
+            }
+        }
     }
 
     private fun loop(iface: ParcelFileDescriptor, matcher: DomainMatcher, upstream: DohClient) {
@@ -128,7 +165,8 @@ class DnsFilterVpnService : VpnService() {
         } catch (e: IOException) {
             // Interface closed: filtering stopped.
         } finally {
-            DnsFilterMonitor.update { DnsFilterStatus() }
+            // A restart already opened a new interface; do not report the new one as stopped.
+            if (tun == null || tun === iface) DnsFilterMonitor.update { DnsFilterStatus() }
         }
     }
 
@@ -179,5 +217,8 @@ class DnsFilterVpnService : VpnService() {
         private const val VIRTUAL_CLIENT = "10.111.222.1"
         private const val VIRTUAL_DNS = "10.111.222.2"
         private const val RECENT = 50
+        private const val PROBE_NAME = "example.com"
+        private const val CHANNEL = "encrypted_dns"
+        private const val NOTIFICATION_ID = 3
     }
 }

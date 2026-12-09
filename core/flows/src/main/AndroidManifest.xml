@@ -3,13 +3,45 @@
 
     <!-- Installs F-Droid after its signature is verified. Android still asks the user to confirm. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android 9+ ignores the uninstall dialog request without this. Android still asks the user every time. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <!-- Lets the user exempt BLIND-I from battery optimisation so on-device DNS protection keeps running. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- BLIND-I lock and App Lock: fingerprint through Android's own prompt. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- App Lock: a small service runs only while a locked app is open, to relock it when the screen turns off. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application>
         <receiver
             android:name=".InstallResultReceiver"
             android:exported="false" />
+
+        <service
+            android:name=".AppLockService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Relocks apps the user locked with App Lock when the screen turns off." />
+        </service>
+
+        <!-- Device admin with no policies: only so BLIND-I cannot be uninstalled until the user turns protection off. -->
+        <receiver
+            android:name=".BlindiDeviceAdmin"
+            android:exported="true"
+            android:label="BLIND-I removal protection"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/blindi_device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

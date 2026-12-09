@@ -66,8 +66,17 @@ fun SecureDnsPanel() {
     var block by remember(info.blockTrackers) { mutableStateOf(info.blockTrackers) }
     val ready = shizuku is ShizukuStatus.Ready
     val mode = vm.secureDns.modeFor(block, ready)
+    // Applied on resume, not in the result callback: Android may still count BLIND-I as in the background
+    // while its consent dialog closes, and then refuses to start the DNS service.
+    var applyAfterConsent by remember { mutableStateOf(false) }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == Activity.RESULT_OK) vm.applyDns(preset, block)
+        applyAfterConsent = it.resultCode == Activity.RESULT_OK
+    }
+    OnResume {
+        if (applyAfterConsent) {
+            applyAfterConsent = false
+            vm.applyDns(preset, block)
+        }
     }
     val privateDns = audit.audit?.findings?.firstOrNull { it.id == "private_dns" }
 
@@ -82,6 +91,7 @@ fun SecureDnsPanel() {
             status.running -> Note("${status.provider} over encrypted DNS" + if (status.blocking) " · ${status.blocked} lookups blocked" else "", Modifier.padding(top = 4.dp))
             privateDns?.value?.contains('.') == true -> Note("Android Private DNS: ${privateDns.value}", Modifier.padding(top = 4.dp))
         }
+        status.error?.let { Note(it, Modifier.padding(top = 4.dp), color = BlindiColors.Critical) }
     }
     DnsPresets.all.forEach { p ->
         BlindiCard(selected = p == preset, onClick = { preset = p }) {
@@ -247,9 +257,13 @@ private enum class ReplaceStep { INSTALL, SET_DEFAULT, REMOVE, DONE }
 /** Categories where Android must be told to use the new app before the old one goes away. */
 private val defaultRoleCategories = setOf("Browser", "Phone", "Messages", "Keyboard")
 
+/** Where a started replacement is: waiting for the new app, or waiting for the default-app choice. */
+private enum class Pending { INSTALL, DEFAULT }
+
 /**
- * "Replace": install the open-source app through F-Droid, make it the default where needed,
- * then remove the old app. The old app is removed only after the new one is installed.
+ * "Replace": one tap starts the chain. Install the open-source app through F-Droid; when the user
+ * comes back and it is installed, make it the default where needed, then remove the old app.
+ * The old app is removed only after the new one is installed, and only with Android's or BLIND-I's confirmation.
  */
 @Composable
 fun ReplaceAppsPanel(onSetUpShizuku: () -> Unit) {
@@ -266,10 +280,51 @@ fun ReplaceAppsPanel(onSetUpShizuku: () -> Unit) {
     var defaultsVisited by remember { mutableStateOf(setOf<String>()) }
     var removeTarget by remember { mutableStateOf<InstalledApp?>(null) }
     var opened by remember { mutableStateOf<String?>(null) }
+    // Old package → (new package, stage) for replacements the user started.
+    var pending by remember { mutableStateOf(mapOf<String, Pair<String, Pending>>()) }
     val fdroid = remember(inventory) { vm.installer.isInstalled() }
     LaunchedEffect(Unit) { vm.clearMessage() }
 
-    fun installed(pkg: String) = apps.any { it.packageName == pkg && it.installedForUser }
+    // Asked directly, because the inventory rescan after returning from F-Droid can take a few seconds.
+    fun installed(pkg: String) = context.isPackageInstalled(pkg) || apps.any { it.packageName == pkg && it.installedForUser }
+
+    fun needsDefault(category: String) = category in defaultRoleCategories
+
+    fun openDefaults(category: String) {
+        val target = if (category == "Keyboard") Settings.ACTION_INPUT_METHOD_SETTINGS else Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS
+        context.tryStart(Intent(target)) || context.tryStart(Intent(Settings.ACTION_SETTINGS))
+    }
+
+    fun remove(app: InstalledApp) {
+        when {
+            !app.isSystem -> context.tryStart(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}")))
+            shizuku is ShizukuStatus.Ready -> removeTarget = app
+            else -> context.openAppDetails(app.packageName)
+        }
+    }
+
+    // Continue started replacements each time the user comes back to BLIND-I.
+    OnResume {
+        pending.forEach { (old, entry) ->
+            val (alt, stage) = entry
+            val app = apps.firstOrNull { it.packageName == old } ?: return@forEach
+            val category = AlternativeCatalog.replacementFor(old)?.category.orEmpty()
+            when {
+                stage == Pending.INSTALL && !installed(alt) -> Unit
+                stage == Pending.INSTALL && needsDefault(category) -> {
+                    pending = pending + (old to (alt to Pending.DEFAULT))
+                    defaultsVisited = defaultsVisited + old
+                    openDefaults(category)
+                    return@OnResume
+                }
+                else -> {
+                    pending = pending - old
+                    remove(app)
+                    return@OnResume
+                }
+            }
+        }
+    }
 
     if (suggestions.isEmpty()) {
         Note(if (inventory.scanning) "Scanning your apps…" else "No proprietary app with a known open-source replacement is active.")
@@ -301,24 +356,24 @@ fun ReplaceAppsPanel(onSetUpShizuku: () -> Unit) {
             Note("${alt.license}${if (alt.openSource) "" else " (source-available, not open source)"} · ${alt.privacyNote}", Modifier.padding(top = 4.dp))
             when (step) {
                 ReplaceStep.INSTALL -> {
-                    PrimaryButton("Replace", { opened = context.openInstallSource(alt) }, Modifier.padding(top = 8.dp), enabled = fdroid)
-                    Note("Step 1: install ${alt.name} in F-Droid. Then come back to remove ${s.installed.label}.")
+                    PrimaryButton("Replace", {
+                        pending = pending + (s.installed.packageName to (alt.packageName to Pending.INSTALL))
+                        opened = context.openInstallSource(alt)
+                    }, Modifier.padding(top = 8.dp), enabled = fdroid)
+                    Note(
+                        if (s.installed.packageName in pending) "Install ${alt.name} in F-Droid, then come back: BLIND-I removes ${s.installed.label} next."
+                        else "Installs ${alt.name} through F-Droid, then removes ${s.installed.label}.",
+                    )
                 }
                 ReplaceStep.SET_DEFAULT -> {
                     PrimaryButton("Make ${alt.name} the default", {
+                        pending = pending + (s.installed.packageName to (alt.packageName to Pending.DEFAULT))
                         defaultsVisited = defaultsVisited + s.installed.packageName
-                        val target = if (s.replacement.category == "Keyboard") Settings.ACTION_INPUT_METHOD_SETTINGS else Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS
-                        context.tryStart(Intent(target)) || context.tryStart(Intent(Settings.ACTION_SETTINGS))
+                        openDefaults(s.replacement.category)
                     }, Modifier.padding(top = 8.dp))
-                    Note("Choose ${alt.name} in Android's default apps so nothing stops working when ${s.installed.label} is removed.")
+                    Note("Choose ${alt.name} in Android's default apps. When you come back, BLIND-I removes ${s.installed.label}.")
                 }
-                ReplaceStep.REMOVE -> PrimaryButton("Remove ${s.installed.label}", {
-                    when {
-                        !s.installed.isSystem -> context.tryStart(Intent(Intent.ACTION_DELETE, Uri.parse("package:${s.installed.packageName}")))
-                        shizuku is ShizukuStatus.Ready -> removeTarget = s.installed
-                        else -> context.openAppDetails(s.installed.packageName)
-                    }
-                }, Modifier.padding(top = 8.dp))
+                ReplaceStep.REMOVE -> PrimaryButton("Remove ${s.installed.label}", { remove(s.installed) }, Modifier.padding(top = 8.dp))
                 ReplaceStep.DONE -> Note("${s.installed.label} is removed. ${alt.name} took its place.", color = BlindiColors.Success)
             }
             if (step == ReplaceStep.REMOVE && s.installed.isSystem && shizuku !is ShizukuStatus.Ready) {
@@ -327,6 +382,7 @@ fun ReplaceAppsPanel(onSetUpShizuku: () -> Unit) {
             }
             Row {
                 if (options.size > 1 && step == ReplaceStep.INSTALL) TextButton(onClick = { showOptions = !showOptions }) { Text("Other options") }
+                if (step == ReplaceStep.INSTALL) TextButton(onClick = { remove(s.installed) }) { Text("Remove now") }
                 TextButton(onClick = { kept = kept + s.installed.packageName }) { Text("Keep ${s.installed.label}") }
             }
             AnimatedVisibility(showOptions) {

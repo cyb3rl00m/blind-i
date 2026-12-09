@@ -46,6 +46,8 @@ class PackageOperationsTest {
         override suspend fun restore(packageName: String) = r("restore $packageName")
         override suspend fun revoke(packageName: String, permission: String) = r("revoke $packageName $permission")
         override suspend fun setPrivateDns(mode: PrivilegedCommands.PrivateDnsMode, hostname: String?) = r("dns")
+        override suspend fun setSuspended(packageName: String, suspended: Boolean) = r("suspend $packageName $suspended")
+        override suspend fun forceStop(packageName: String) = r("stop $packageName")
     }
 
     private class FakeHistory : OperationHistoryRepository {

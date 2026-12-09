@@ -213,6 +213,35 @@ fun FDroidPanel() {
         )
         Note("Signing fingerprint checked: ${FDroidSignature.CERT_SHA256.chunked(4).joinToString(" ")}", Modifier.padding(top = 8.dp))
     }
+    AuroraStoreCard(fdroidReady = installed, tick = tick)
+}
+
+/** Google Play apps without a Google account: Aurora Store, installed through F-Droid. */
+@Composable
+private fun AuroraStoreCard(fdroidReady: Boolean, tick: Int) {
+    val context = LocalContext.current
+    val aurora = AlternativeCatalog.app("com.aurora.store") ?: return
+    val have = tick >= 0 && context.isPackageInstalled(aurora.packageName)
+    var opened by remember { mutableStateOf<String?>(null) }
+    BlindiCard {
+        CardHeader(
+            aurora.name,
+            "Install apps from Google Play without a Google account or Google Play services. Logs in anonymously.",
+            if (have) "Installed" else "Optional", if (have) BlindiColors.Success else BlindiColors.TextSecondary,
+        )
+        Note(aurora.privacyNote, Modifier.padding(top = 4.dp))
+        if (have) {
+            OutlinedButton(onClick = { context.packageManager.getLaunchIntentForPackage(aurora.packageName)?.let { context.tryStart(it) } }, Modifier.padding(top = 8.dp)) {
+                Text("Open Aurora Store")
+            }
+        } else {
+            OutlinedButton(onClick = { opened = context.openInstallSource(aurora) }, Modifier.padding(top = 8.dp), enabled = fdroidReady) {
+                Text("Install with F-Droid")
+            }
+            if (!fdroidReady) Note("Install F-Droid first; Aurora Store comes from F-Droid's verified repository.")
+        }
+        opened?.let { Note(it) }
+    }
 }
 
 @Composable

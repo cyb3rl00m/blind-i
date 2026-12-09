@@ -94,6 +94,19 @@ object DnsPacket {
     fun errorAnswer(query: ByteArray, rcode: Int): ByteArray? =
         blockedAnswer(query)?.also { it[3] = (0x80 or (rcode and 0x0F)).toByte() }
 
+    /** A standard recursive query for the A record of [name]. */
+    fun query(name: String, id: Int = 0): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        out.write(byteArrayOf((id shr 8).toByte(), id.toByte(), 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0))
+        for (label in name.trimEnd('.').split('.')) {
+            require(label.length in 1..63) { "Invalid name" }
+            out.write(label.length)
+            out.write(label.toByteArray(Charsets.US_ASCII))
+        }
+        out.write(byteArrayOf(0, 0, 1, 0, 1))
+        return out.toByteArray()
+    }
+
     /** Copy of [dns] with its 16-bit message ID replaced. RFC 8484 recommends ID 0 for DoH requests. */
     fun withId(dns: ByteArray, id: Int): ByteArray = dns.copyOf().also {
         if (it.size >= 2) {

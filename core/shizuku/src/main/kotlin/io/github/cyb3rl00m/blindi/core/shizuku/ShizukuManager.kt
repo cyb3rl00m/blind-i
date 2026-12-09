@@ -46,6 +46,8 @@ interface PrivilegedGateway {
     suspend fun restore(packageName: String): OperationResult
     suspend fun revoke(packageName: String, permission: String): OperationResult
     suspend fun setPrivateDns(mode: PrivilegedCommands.PrivateDnsMode, hostname: String?): OperationResult
+    suspend fun setSuspended(packageName: String, suspended: Boolean): OperationResult
+    suspend fun forceStop(packageName: String): OperationResult
 }
 
 @Singleton
@@ -120,6 +122,8 @@ class ShizukuManager @Inject constructor(
     override suspend fun revoke(packageName: String, permission: String) = call { it.revokePermission(packageName, permission, userId) }
     override suspend fun setPrivateDns(mode: PrivilegedCommands.PrivateDnsMode, hostname: String?) =
         call { it.setPrivateDns(mode.name, hostname) }
+    override suspend fun setSuspended(packageName: String, suspended: Boolean) = call { it.setSuspended(packageName, suspended, userId) }
+    override suspend fun forceStop(packageName: String) = call { it.forceStop(packageName, userId) }
 
     private suspend fun call(block: (IPrivilegedService) -> Bundle): OperationResult = withContext(Dispatchers.IO) {
         refreshStatus()
@@ -159,7 +163,7 @@ class ShizukuManager @Inject constructor(
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
         const val SETUP_GUIDE = "https://shizuku.rikka.app/guide/setup/"
         private const val REQUEST_CODE = 4401
-        private const val SERVICE_VERSION = 1
+        private const val SERVICE_VERSION = 2
         private const val PER_USER_RANGE = 100_000
         private const val BIND_TIMEOUT_MS = 10_000L
     }
