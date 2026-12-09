@@ -69,8 +69,44 @@ object BuiltinBlocklist {
     )
 }
 
-enum class Upstream(val label: String, val address: String, val note: String) {
-    QUAD9("Quad9", "9.9.9.9", "Swiss non-profit; also blocks known malicious domains."),
-    MULLVAD("Mullvad", "194.242.2.2", "Swedish VPN provider; no filtering on this address."),
-    ADGUARD("AdGuard", "94.140.14.14", "Also blocks ads and trackers on the server side."),
+/**
+ * Free, encrypted public DNS services. Each works as Android Private DNS (DNS-over-TLS, [hostname])
+ * and as BLIND-I's on-device upstream (DNS-over-HTTPS, [dohUrl]).
+ * Mullvad's public DNS was removed: Mullvad discontinued it on 2 November 2026.
+ */
+data class DnsPreset(
+    val id: String,
+    val name: String,
+    val hostname: String,
+    val dohUrl: String,
+    val blocks: String,
+    val operator: String,
+)
+
+object DnsPresets {
+    val ADGUARD = DnsPreset(
+        "adguard", "AdGuard DNS", "dns.adguard-dns.com", "https://dns.adguard-dns.com/dns-query",
+        "Blocks ads and trackers", "AdGuard Software Ltd, Cyprus",
+    )
+    val DNS4EU_NOADS = DnsPreset(
+        "dns4eu_noads", "DNS4EU No Ads", "noads.joindns4.eu", "https://noads.joindns4.eu/dns-query",
+        "Blocks ads and malicious sites", "EU-funded, run by Whalebone, Czech Republic",
+    )
+    val QUAD9 = DnsPreset(
+        "quad9", "Quad9", "dns.quad9.net", "https://dns.quad9.net/dns-query",
+        "Blocks malicious sites", "Quad9 Foundation, Switzerland (non-profit)",
+    )
+    val DNS4EU = DnsPreset(
+        "dns4eu", "DNS4EU Protective", "protective.joindns4.eu", "https://protective.joindns4.eu/dns-query",
+        "Blocks malicious sites", "EU-funded, run by Whalebone, Czech Republic",
+    )
+    val NEXTDNS = DnsPreset(
+        "nextdns", "NextDNS", "dns.nextdns.io", "https://dns.nextdns.io",
+        "No filtering unless you create a NextDNS profile", "NextDNS Inc., USA",
+    )
+
+    val all = listOf(ADGUARD, DNS4EU_NOADS, QUAD9, DNS4EU, NEXTDNS)
+    val default = ADGUARD
+
+    fun byId(id: String?): DnsPreset = all.firstOrNull { it.id == id } ?: default
 }

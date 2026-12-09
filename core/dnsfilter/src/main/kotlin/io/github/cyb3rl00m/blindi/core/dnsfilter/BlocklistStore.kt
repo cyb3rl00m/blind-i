@@ -18,7 +18,9 @@ data class BlocklistInfo(
     val imported: Int,
     val importedSource: String?,
     val allowlist: List<String>,
-    val upstream: Upstream,
+    val preset: DnsPreset,
+    /** When false the on-device service only encrypts DNS and blocks nothing. */
+    val blockTrackers: Boolean,
 )
 
 /** Blocklists and settings for DNS filtering, stored only in BLIND-I's private storage. */
@@ -44,17 +46,25 @@ class BlocklistStore @Inject constructor(
         imported = prefs.getInt(KEY_IMPORTED_COUNT, 0),
         importedSource = prefs.getString(KEY_IMPORTED_SOURCE, null),
         allowlist = allowlist().sorted(),
-        upstream = Upstream.entries.firstOrNull { it.name == prefs.getString(KEY_UPSTREAM, null) } ?: Upstream.QUAD9,
+        preset = DnsPresets.byId(prefs.getString(KEY_PRESET, null)),
+        blockTrackers = prefs.getBoolean(KEY_BLOCK, true),
     )
 
     private fun publish() {
         _info.value = readInfo()
     }
 
-    fun matcher(): DomainMatcher = DomainMatcher(BuiltinBlocklist.domains + imported(), allowlist())
+    fun matcher(): DomainMatcher =
+        if (prefs.getBoolean(KEY_BLOCK, true)) DomainMatcher(BuiltinBlocklist.domains + imported(), allowlist())
+        else DomainMatcher(emptySet(), emptySet())
 
-    fun setUpstream(upstream: Upstream) {
-        prefs.edit().putString(KEY_UPSTREAM, upstream.name).apply()
+    fun setPreset(preset: DnsPreset) {
+        prefs.edit().putString(KEY_PRESET, preset.id).apply()
+        publish()
+    }
+
+    fun setBlockTrackers(block: Boolean) {
+        prefs.edit().putBoolean(KEY_BLOCK, block).apply()
         publish()
     }
 
@@ -120,7 +130,8 @@ class BlocklistStore @Inject constructor(
         const val STEVENBLACK_URL = "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
         private const val MAX_DOWNLOAD_BYTES = 40L * 1024 * 1024
         private const val KEY_ALLOW = "allowlist"
-        private const val KEY_UPSTREAM = "upstream"
+        private const val KEY_PRESET = "preset"
+        private const val KEY_BLOCK = "block_trackers"
         private const val KEY_IMPORTED_COUNT = "imported_count"
         private const val KEY_IMPORTED_SOURCE = "imported_source"
     }

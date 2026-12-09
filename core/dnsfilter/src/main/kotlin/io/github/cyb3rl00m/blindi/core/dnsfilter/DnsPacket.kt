@@ -90,6 +90,20 @@ object DnsPacket {
         return response
     }
 
+    /** Error answer (for example SERVFAIL = 2) so apps fail fast instead of waiting for a timeout. */
+    fun errorAnswer(query: ByteArray, rcode: Int): ByteArray? =
+        blockedAnswer(query)?.also { it[3] = (0x80 or (rcode and 0x0F)).toByte() }
+
+    /** Copy of [dns] with its 16-bit message ID replaced. RFC 8484 recommends ID 0 for DoH requests. */
+    fun withId(dns: ByteArray, id: Int): ByteArray = dns.copyOf().also {
+        if (it.size >= 2) {
+            it[0] = (id shr 8).toByte()
+            it[1] = id.toByte()
+        }
+    }
+
+    fun id(dns: ByteArray): Int = if (dns.size < 2) 0 else u16(dns, 0)
+
     /** Wraps a DNS payload in IPv4/UDP addressed back to the querying app. */
     fun response(query: DnsQueryPacket, dns: ByteArray): ByteArray {
         val packet = ByteArray(20 + 8 + dns.size)

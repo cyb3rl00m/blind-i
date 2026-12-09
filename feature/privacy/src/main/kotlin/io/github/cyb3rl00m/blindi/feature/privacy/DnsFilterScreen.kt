@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilterChip
@@ -42,7 +44,8 @@ import io.github.cyb3rl00m.blindi.core.device.DeviceAuditRepository
 import io.github.cyb3rl00m.blindi.core.dnsfilter.BlocklistStore
 import io.github.cyb3rl00m.blindi.core.dnsfilter.DnsFilterMonitor
 import io.github.cyb3rl00m.blindi.core.dnsfilter.HostsParser
-import io.github.cyb3rl00m.blindi.core.dnsfilter.Upstream
+import io.github.cyb3rl00m.blindi.core.dnsfilter.DnsPreset
+import io.github.cyb3rl00m.blindi.core.dnsfilter.DnsPresets
 import io.github.cyb3rl00m.blindi.core.ui.BlindiDivider
 import io.github.cyb3rl00m.blindi.core.ui.ConfirmDialog
 import io.github.cyb3rl00m.blindi.core.ui.ConfirmSection
@@ -87,8 +90,13 @@ class DnsFilterViewModel @Inject constructor(
         }
     }
 
-    fun setUpstream(upstream: Upstream) {
-        store.setUpstream(upstream)
+    fun setPreset(preset: DnsPreset) {
+        store.setPreset(preset)
+        applyIfRunning()
+    }
+
+    fun setBlocking(block: Boolean) {
+        store.setBlockTrackers(block)
         applyIfRunning()
     }
 
@@ -181,13 +189,17 @@ fun DnsFilterRoute(onBack: () -> Unit) {
         }
         item {
             Column {
-                SectionLabel("Allowed lookups go to")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Upstream.entries.forEach { u ->
-                        FilterChip(selected = info.upstream == u, onClick = { viewModel.setUpstream(u) }, label = { Text(u.label) })
+                SectionLabel("Allowed lookups go to (encrypted)")
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DnsPresets.all.forEach { p ->
+                        FilterChip(selected = info.preset == p, onClick = { viewModel.setPreset(p) }, label = { Text(p.name) })
                     }
                 }
-                Note("${info.upstream.address} · ${info.upstream.note} Forwarded lookups are not encrypted between your phone and this server.")
+                Note("${info.preset.blocks}. ${info.preset.operator}. Sent over DNS-over-HTTPS, so your network cannot read it.")
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Block trackers on this phone", modifier = Modifier.weight(1f))
+                    Switch(checked = info.blockTrackers, onCheckedChange = viewModel::setBlocking)
+                }
             }
         }
         item {

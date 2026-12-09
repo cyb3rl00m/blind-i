@@ -69,9 +69,8 @@ object DnsProviders {
     val all = listOf(
         DnsProvider("AdGuard DNS", "dns.adguard-dns.com", "Blocks ads and trackers.", "AdGuard Software Ltd, Cyprus."),
         DnsProvider("AdGuard DNS (unfiltered)", "unfiltered.adguard-dns.com", "No filtering.", "AdGuard Software Ltd, Cyprus."),
-        DnsProvider("Mullvad DNS", "dns.mullvad.net", "No filtering.", "Mullvad VPN AB, Sweden."),
-        DnsProvider("Mullvad DNS (ad blocking)", "adblock.dns.mullvad.net", "Blocks ads and trackers.", "Mullvad VPN AB, Sweden."),
-        DnsProvider("Mullvad DNS (base)", "base.dns.mullvad.net", "Blocks ads, trackers and malware.", "Mullvad VPN AB, Sweden."),
+        DnsProvider("DNS4EU No Ads", "noads.joindns4.eu", "Blocks ads and malicious sites.", "EU-funded, run by Whalebone, Czech Republic."),
+        DnsProvider("DNS4EU Protective", "protective.joindns4.eu", "Blocks malicious sites.", "EU-funded, run by Whalebone, Czech Republic."),
         DnsProvider("Quad9", "dns.quad9.net", "Blocks known malicious domains.", "Quad9 Foundation, Switzerland (non-profit)."),
         DnsProvider(
             "NextDNS", "dns.nextdns.io",

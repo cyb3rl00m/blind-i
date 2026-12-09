@@ -15,9 +15,6 @@ import kotlinx.coroutines.flow.update
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
-import java.net.DatagramPacket
-import java.net.DatagramSocket
-import java.net.InetAddress
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -28,6 +25,9 @@ data class DnsFilterStatus(
     /** Most recent blocked names, kept in memory only and cleared when filtering stops. */
     val recentBlocked: List<String> = emptyList(),
     val error: String? = null,
+    /** Name of the encrypted DNS service answering allowed lookups. */
+    val provider: String? = null,
+    val blocking: Boolean = false,
 )
 
 /** Live status shared between the service and the UI. Nothing here is written to disk. */
@@ -44,6 +44,12 @@ object DnsFilterMonitor {
     fun stop(context: Context) {
         context.startService(Intent(context, DnsFilterVpnService::class.java).setAction(DnsFilterVpnService.ACTION_STOP))
     }
+
+    /** Applies new settings: the service reloads lists and provider on start. */
+    fun restart(context: Context) {
+        if (status.value.running) stop(context)
+        start(context)
+    }
 }
 
 @EntryPoint
@@ -53,9 +59,10 @@ interface DnsFilterEntryPoint {
 }
 
 /**
- * Local DNS filter. The VPN routes only a virtual DNS server address, so ordinary traffic never
- * enters it. Queries for blocked domains get NXDOMAIN; others are forwarded to the chosen DNS
- * server. Nothing is logged to disk and no traffic is sent anywhere except that DNS server.
+ * On-device encrypted DNS with optional blocking. The VPN routes only a virtual DNS server address,
+ * so ordinary traffic never enters it. Blocked names get NXDOMAIN; other queries are sent to the
+ * chosen provider over DNS-over-HTTPS (HTTP/2, TLS). BLIND-I's own process is excluded from the VPN
+ * so its HTTPS connections use the normal network. Nothing is logged to disk.
  */
 class DnsFilterVpnService : VpnService() {
 
@@ -76,10 +83,12 @@ class DnsFilterVpnService : VpnService() {
     private fun startFilter() {
         val store = EntryPointAccessors.fromApplication(applicationContext, DnsFilterEntryPoint::class.java).blocklists()
         val matcher = store.matcher()
-        val upstream = InetAddress.getByName(store.info.value.upstream.address)
+        val info = store.info.value
+        val upstream = DohClient(info.preset.dohUrl)
         val iface = try {
             Builder()
-                .setSession("BLIND-I DNS filter")
+                .setSession("BLIND-I encrypted DNS")
+                .addDisallowedApplication(packageName)
                 .addAddress(VIRTUAL_CLIENT, 32)
                 .addDnsServer(VIRTUAL_DNS)
                 .addRoute(VIRTUAL_DNS, 32)
@@ -94,11 +103,11 @@ class DnsFilterVpnService : VpnService() {
             return
         }
         tun = iface
-        DnsFilterMonitor.update { DnsFilterStatus(running = true) }
+        DnsFilterMonitor.update { DnsFilterStatus(running = true, provider = info.preset.name, blocking = info.blockTrackers) }
         reader = Thread({ loop(iface, matcher, upstream) }, "blindi-dns").also { it.start() }
     }
 
-    private fun loop(iface: ParcelFileDescriptor, matcher: DomainMatcher, upstream: InetAddress) {
+    private fun loop(iface: ParcelFileDescriptor, matcher: DomainMatcher, upstream: DohClient) {
         val input = FileInputStream(iface.fileDescriptor)
         val output = FileOutputStream(iface.fileDescriptor)
         val buffer = ByteArray(32_767)
@@ -123,20 +132,10 @@ class DnsFilterVpnService : VpnService() {
         }
     }
 
-    private fun forward(output: FileOutputStream, query: DnsQueryPacket, upstream: InetAddress) {
-        try {
-            DatagramSocket().use { socket ->
-                protect(socket)
-                socket.soTimeout = 5_000
-                socket.send(DatagramPacket(query.dns, query.dns.size, upstream, 53))
-                val answer = ByteArray(4_096)
-                val packet = DatagramPacket(answer, answer.size)
-                socket.receive(packet)
-                write(output, DnsPacket.response(query, answer.copyOf(packet.length)))
-            }
-        } catch (e: IOException) {
-            // Timeout or network change: the app's resolver retries.
-        }
+    private fun forward(output: FileOutputStream, query: DnsQueryPacket, upstream: DohClient) {
+        // On failure answer SERVFAIL so the app fails fast; it never falls back to unencrypted DNS.
+        val answer = upstream.resolve(query.dns) ?: DnsPacket.errorAnswer(query.dns, rcode = 2) ?: return
+        write(output, DnsPacket.response(query, answer))
     }
 
     private fun write(output: FileOutputStream, packet: ByteArray) {

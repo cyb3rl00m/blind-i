@@ -91,14 +91,14 @@ object ProfilePlanner {
 
         val dnsHost = when (profile) {
             PrivacyProfile.BALANCED -> "dns.quad9.net"
-            PrivacyProfile.STRICT, PrivacyProfile.MAXIMUM -> "base.dns.mullvad.net"
+            PrivacyProfile.STRICT, PrivacyProfile.MAXIMUM -> "dns.adguard-dns.com"
         }
         val currentDns = audit?.findings?.firstOrNull { it.id == "private_dns" }?.value
         if (currentDns == null || !currentDns.contains(dnsHost)) {
             items += PlanItem(
                 id = "dns", title = "Set Private DNS to $dnsHost",
                 detail = if (profile == PrivacyProfile.BALANCED) "Encrypted DNS that also blocks known malicious domains."
-                else "Encrypted DNS that blocks ads, trackers and malware.",
+                else "Encrypted DNS that blocks ads and trackers.",
                 affects = "Domain lookups go to this provider. Some public Wi-Fi blocks encrypted DNS.",
                 action = PlanAction.SetPrivateDns(dnsHost),
                 reversibility = Reversibility.REVERSIBLE,
