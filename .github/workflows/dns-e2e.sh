@@ -30,13 +30,13 @@ adb root; sleep 5; adb wait-for-device
 # VPN consent pre-granted, as if the user tapped OK once; Android's dialog then returns OK by itself.
 adb shell appops set $PKG ACTIVATE_VPN allow
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
-# Skip the setup wizard.
-printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><boolean name="done" value="true" /></map>\n' > /tmp/setup.xml
-adb push /tmp/setup.xml /data/local/tmp/setup.xml
-adb shell run-as $PKG sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/setup.xml shared_prefs/setup.xml && ls -l shared_prefs && cat shared_prefs/setup.xml'
 adb logcat -c
 adb shell am start -W -n $PKG/.MainActivity
 sleep 6
+# Through the setup wizard without changing anything.
+tap_text "Get started" && sleep 2
+tap_text "Skip setup" && sleep 2
+tap_text "Open BLIND-I" && sleep 3
 tap_text "Privacy" && sleep 2
 tap_text "Protect with" && sleep 15
 adb shell screencap -p /sdcard/after.png; adb pull /sdcard/after.png /tmp/after.png
