@@ -82,6 +82,6 @@ Issues and pull requests are welcome. Please:
 
 ## License
 
-**Not chosen yet.** Until the repository owner adds a license, all rights are reserved by the owner. A copyleft license such as GPL-3.0 is common for privacy tools and is accepted by F-Droid; the choice will be recorded here and in a `LICENSE` file.
+BLIND-I is free software, licensed under the **GNU General Public License v3.0** ([LICENSE](LICENSE)). You may use, study, share and modify it; distributed modified versions must stay under GPL-3.0 and include their source code.
 
 Third-party components: Android Jetpack libraries and Dagger/Hilt (Apache-2.0). Shizuku API (MIT) will be added in Phase 3.

@@ -30,12 +30,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.cyb3rl00m.blindi.core.device.AuditState
+import io.github.cyb3rl00m.blindi.core.apps.PrivacyScore
+import io.github.cyb3rl00m.blindi.core.apps.SensitivePermissions
+import io.github.cyb3rl00m.blindi.core.model.AppInventory
 import io.github.cyb3rl00m.blindi.core.model.Assessment
 import io.github.cyb3rl00m.blindi.core.model.DeviceAudit
 import io.github.cyb3rl00m.blindi.core.ui.BlindiDivider
 import io.github.cyb3rl00m.blindi.core.ui.BlindiMark
 import io.github.cyb3rl00m.blindi.core.ui.FindingRow
+import io.github.cyb3rl00m.blindi.core.ui.HubRow
+import io.github.cyb3rl00m.blindi.core.ui.Note
 import io.github.cyb3rl00m.blindi.core.ui.SectionLabel
 import io.github.cyb3rl00m.blindi.core.ui.color
 import io.github.cyb3rl00m.blindi.core.ui.label
@@ -48,55 +52,60 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-fun DashboardRoute(onOpenSecurity: () -> Unit, modifier: Modifier = Modifier) {
+fun DashboardRoute(
+    onOpenSecurity: () -> Unit,
+    onOpenReport: () -> Unit,
+    onOpenApps: () -> Unit,
+    onOpenPermissions: () -> Unit,
+    onOpenTrackers: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val viewModel: DashboardViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    DashboardScreen(state, onScan = viewModel::scan, onOpenSecurity = onOpenSecurity, modifier = modifier)
+    DashboardScreen(state, viewModel::scan, onOpenSecurity, onOpenReport, onOpenApps, onOpenPermissions, onOpenTrackers, modifier)
 }
 
 @Composable
 fun DashboardScreen(
-    state: AuditState,
+    state: DashboardState,
     onScan: () -> Unit,
     onOpenSecurity: () -> Unit,
+    onOpenReport: () -> Unit,
+    onOpenApps: () -> Unit,
+    onOpenPermissions: () -> Unit,
+    onOpenTrackers: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(setOf<String>()) }
     val onAction = rememberFindingActionHandler()
-    val audit = state.audit
+    val audit = state.device.audit
+    val inventory = state.apps.inventory
     val attention = audit?.findings.orEmpty().filter {
         it.assessment == Assessment.WARNING || it.assessment == Assessment.CRITICAL
     }
 
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         item { Brand() }
-        item { ScorePanel() }
+        item { ScorePanel(state.score, state.scanning, onOpenReport) }
 
         if (audit != null) {
             item { Summary(audit) }
             item {
                 Column {
                     SectionLabel("Device")
-                    Text(
-                        "${audit.device.manufacturer} ${audit.device.model}".trim(),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                        "Android ${audit.device.androidRelease} · API ${audit.device.sdkInt}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = BlindiColors.TextSecondary,
-                    )
+                    Text("${audit.device.manufacturer} ${audit.device.model}".trim(), style = MaterialTheme.typography.titleSmall)
+                    Note("Android ${audit.device.androidRelease} · API ${audit.device.sdkInt}" + (inventory?.let { " · ${it.vendor.displayName}" } ?: ""))
                 }
             }
+        }
+        if (inventory != null) {
+            item { AppsSummary(inventory, onOpenApps, onOpenPermissions, onOpenTrackers) }
+        }
+        if (audit != null) {
             item { SectionLabel("Needs attention") }
             if (attention.isEmpty()) {
                 item {
-                    Text(
-                        "None of the checks BLIND-I can run today raised a warning. " +
-                            "This is not a guarantee that the device is private or secure.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = BlindiColors.TextSecondary,
-                    )
+                    Note("None of the device checks BLIND-I can run raised a warning. This is not a guarantee that the device is private or secure.")
                 }
             }
             items(attention, key = { it.id }) { finding ->
@@ -112,7 +121,7 @@ fun DashboardScreen(
             }
             item {
                 TextButton(onClick = onOpenSecurity, modifier = Modifier.padding(top = 4.dp)) {
-                    Text("All ${audit.findings.size} checks in Security")
+                    Text("All ${audit.findings.size} device checks in Security")
                 }
             }
         }
@@ -130,44 +139,58 @@ private fun Brand() {
             Text("BLIND-I", style = MaterialTheme.typography.titleLarge.copy(letterSpacing = 4.sp))
         }
         Spacer(Modifier.height(6.dp))
-        Text("Your phone. Your privacy. Your rules.", style = MaterialTheme.typography.bodySmall, color = BlindiColors.TextSecondary)
+        Note("Your phone. Your privacy. Your rules.")
     }
 }
 
 @Composable
-private fun ScorePanel() {
+private fun ScorePanel(score: PrivacyScore, scanning: Boolean, onOpenReport: () -> Unit) {
+    val value = score.value
     Column(
         Modifier
             .fillMaxWidth()
             .border(1.dp, BlindiColors.Border, MaterialTheme.shapes.small)
             .padding(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("PRIVACY SCORE", style = MonoLabel, color = BlindiColors.TextSecondary, modifier = Modifier.weight(1f))
-            Text("PLANNED · PHASE 2", style = MonoLabel, color = BlindiColors.TextSecondary)
+        Text("PRIVACY SCORE", style = MonoLabel, color = BlindiColors.TextSecondary)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                value?.toString() ?: "—",
+                style = MaterialTheme.typography.displaySmall,
+                modifier = Modifier.padding(vertical = 4.dp).testTag("score_value"),
+            )
+            if (value != null) {
+                Text(
+                    " / 100",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = BlindiColors.TextSecondary,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+            }
         }
-        Text("—", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(vertical = 4.dp))
-        Text(
-            "Not calculated yet. The score will only count checks BLIND-I can verify on this device, " +
-                "and will show how every point was earned or lost.",
-            style = MaterialTheme.typography.bodySmall,
-            color = BlindiColors.TextSecondary,
+        val counted = score.components.count { it.included }
+        Note(
+            when {
+                value == null && scanning -> "Scanning…"
+                value == null -> "Nothing could be verified yet. Run a scan."
+                else -> "${score.earned} of ${score.max} points from $counted of ${score.components.size} checks. " +
+                    "Checks BLIND-I cannot verify are left out, not counted as good."
+            },
         )
+        TextButton(onClick = onOpenReport, modifier = Modifier.padding(top = 4.dp)) { Text("How this score is calculated") }
     }
 }
 
 @Composable
 private fun Summary(audit: DeviceAudit) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 20.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
+    Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         listOf(Assessment.GOOD, Assessment.WARNING, Assessment.CRITICAL, Assessment.INFO).forEach { assessment ->
             Column {
+                val count = audit.count(assessment)
                 Text(
-                    audit.count(assessment).toString(),
+                    count.toString(),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = if (audit.count(assessment) == 0) BlindiColors.TextSecondary else assessment.color(),
+                    color = if (count == 0) BlindiColors.TextSecondary else assessment.color(),
                 )
                 Text(assessment.label().uppercase(), style = MonoLabel, color = BlindiColors.TextSecondary)
             }
@@ -176,37 +199,48 @@ private fun Summary(audit: DeviceAudit) {
 }
 
 @Composable
-private fun ScanControls(state: AuditState, onScan: () -> Unit) {
+private fun AppsSummary(inventory: AppInventory, onOpenApps: () -> Unit, onOpenPermissions: () -> Unit, onOpenTrackers: () -> Unit) {
+    val user = inventory.apps.filter { !it.isSystem && it.installedForUser }
+    Column {
+        SectionLabel("Apps")
+        if (!inventory.fullVisibility) Note("Android limited package visibility, so this list may be incomplete.", color = BlindiColors.Warning)
+        HubRow("Installed apps", "${user.size} installed by you · ${inventory.apps.size} packages in total", onOpenApps)
+        HubRow(
+            "Trackers",
+            "${user.count { it.hasProfilingTrackers }} of your apps contain known advertising or analytics SDKs",
+            onOpenTrackers,
+        )
+        HubRow(
+            "Permissions",
+            "${user.count { SensitivePermissions.excessiveReasons(it).isNotEmpty() }} of your apps hold broad access",
+            onOpenPermissions,
+        )
+    }
+}
+
+@Composable
+private fun ScanControls(state: DashboardState, onScan: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 32.dp)) {
-        state.error?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = BlindiColors.Critical)
+        listOfNotNull(state.device.error, state.apps.error).forEach {
+            Note(it, color = BlindiColors.Critical)
             Spacer(Modifier.height(8.dp))
         }
-        OutlinedButton(
-            onClick = onScan,
-            enabled = !state.scanning,
-            modifier = Modifier.fillMaxWidth().testTag("scan_button"),
-        ) {
+        OutlinedButton(onClick = onScan, enabled = !state.scanning, modifier = Modifier.fillMaxWidth().testTag("scan_button")) {
             if (state.scanning) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(10.dp))
                 Text("Scanning")
             } else {
-                Text(if (state.audit == null) "Scan device" else "Scan again")
+                Text(if (state.device.audit == null) "Scan device" else "Scan again")
             }
         }
-        state.audit?.let {
-            Text(
-                "Last scan ${formatTime(it.scannedAtEpochMillis)} · nothing leaves this device",
-                style = MaterialTheme.typography.bodySmall,
-                color = BlindiColors.TextSecondary,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+        state.device.audit?.let {
+            Note("Last scan ${formatTime(it.scannedAtEpochMillis)} · nothing leaves this device", Modifier.padding(top = 8.dp))
         }
     }
 }
 
 private val timeFormat: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 
-private fun formatTime(epochMillis: Long): String =
+internal fun formatTime(epochMillis: Long): String =
     Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).format(timeFormat)

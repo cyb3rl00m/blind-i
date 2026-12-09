@@ -128,7 +128,7 @@ fun SettingsScreen(appInfo: AppSelfInfo, history: List<OperationRecord>, modifie
                 BlindiDivider()
                 InfoRow("Package", appInfo.packageName, mono = true)
                 BlindiDivider()
-                InfoRow("License", "Not chosen yet. See the README.")
+                InfoRow("License", "GNU General Public License v3.0. You may use, study, share and modify BLIND-I under its terms.")
                 BlindiDivider()
                 TextButton(onClick = { uriHandler.openUri(SOURCE_URL) }) { Text("Source code on GitHub") }
                 Spacer(Modifier.height(32.dp))

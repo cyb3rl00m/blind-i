@@ -28,7 +28,10 @@ include(
     ":core:ui",
     ":core:database",
     ":core:device",
+    ":core:apps",
     ":feature:dashboard",
+    ":feature:privacy",
+    ":feature:apps",
     ":feature:security",
     ":feature:settings",
 )

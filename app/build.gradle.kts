@@ -43,7 +43,10 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":core:device"))
     implementation(project(":core:database"))
+    implementation(project(":core:apps"))
     implementation(project(":feature:dashboard"))
+    implementation(project(":feature:privacy"))
+    implementation(project(":feature:apps"))
     implementation(project(":feature:security"))
     implementation(project(":feature:settings"))
 
