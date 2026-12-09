@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -58,11 +61,13 @@ fun DashboardRoute(
     onOpenApps: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenTrackers: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    statusRow: @Composable () -> Unit = {},
 ) {
     val viewModel: DashboardViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    DashboardScreen(state, viewModel::scan, onOpenSecurity, onOpenReport, onOpenApps, onOpenPermissions, onOpenTrackers, modifier)
+    DashboardScreen(state, viewModel::scan, onOpenSecurity, onOpenReport, onOpenApps, onOpenPermissions, onOpenTrackers, onOpenSettings, modifier, statusRow)
 }
 
 @Composable
@@ -74,7 +79,9 @@ fun DashboardScreen(
     onOpenApps: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenTrackers: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    statusRow: @Composable () -> Unit = {},
 ) {
     var expanded by remember { mutableStateOf(setOf<String>()) }
     val onAction = rememberFindingActionHandler()
@@ -85,7 +92,8 @@ fun DashboardScreen(
     }
 
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        item { Brand() }
+        item { Brand(onOpenSettings) }
+        item { statusRow() }
         item { ScorePanel(state.score, state.scanning, onOpenReport) }
 
         if (audit != null) {
@@ -121,7 +129,7 @@ fun DashboardScreen(
             }
             item {
                 TextButton(onClick = onOpenSecurity, modifier = Modifier.padding(top = 4.dp)) {
-                    Text("All ${audit.findings.size} device checks in Security")
+                    Text("All ${audit.findings.size} device security checks")
                 }
             }
         }
@@ -131,12 +139,15 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun Brand() {
-    Column(Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 20.dp)) {
+private fun Brand(onOpenSettings: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BlindiMark(height = 22.dp)
             Spacer(Modifier.width(12.dp))
-            Text("BLIND-I", style = MaterialTheme.typography.titleLarge.copy(letterSpacing = 4.sp))
+            Text("BLIND-I", style = MaterialTheme.typography.titleLarge.copy(letterSpacing = 4.sp), modifier = Modifier.weight(1f))
+            IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("open_settings")) {
+                Icon(painterResource(io.github.cyb3rl00m.blindi.core.ui.R.drawable.ic_gear), contentDescription = "Settings")
+            }
         }
         Spacer(Modifier.height(6.dp))
         Note("Your phone. Your privacy. Your rules.")

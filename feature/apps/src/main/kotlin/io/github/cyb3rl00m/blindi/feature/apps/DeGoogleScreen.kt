@@ -54,7 +54,7 @@ fun groupForDeGoogle(apps: List<InstalledApp>): DeGoogleGroups {
 }
 
 @Composable
-fun DeGoogleRoute(onBack: () -> Unit, onOpenApp: (String) -> Unit, onOpenShizuku: () -> Unit) {
+fun DeGoogleRoute(onBack: (() -> Unit)?, onOpenApp: (String) -> Unit, onOpenShizuku: () -> Unit) {
     val viewModel: AppsViewModel = hiltViewModel()
     val actions: PackageActionsViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -64,11 +64,13 @@ fun DeGoogleRoute(onBack: () -> Unit, onOpenApp: (String) -> Unit, onOpenShizuku
     val playServices = inventory?.apps?.firstOrNull { it.packageName == "com.google.android.gms" }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        item {
-            SubScreenHeader(
-                "De-Google center", onBack,
-                "Reduce Google and manufacturer apps on this device. Nothing changes until you confirm each step.",
-            )
+        if (onBack != null) {
+            item {
+                SubScreenHeader(
+                    "De-Google center", onBack,
+                    "Reduce Google and manufacturer apps on this device. Nothing changes until you confirm each step.",
+                )
+            }
         }
         item {
             Column {

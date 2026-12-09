@@ -14,11 +14,13 @@ object PrivilegedCommands {
     private val identifier = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
     private val hostname = Regex("^(?=.{1,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}$")
 
-    /** Never disabled or removed by BLIND-I, whatever the catalog or the user says. */
+    /**
+     * Never disabled or removed by BLIND-I, whatever the catalog or the user says. Google Play Services
+     * is not listed: users may disable it on purpose (it stays restorable with pm enable).
+     */
     val protectedPackages = setOf(
         "android", "com.android.systemui", "com.android.settings", "com.android.shell", "com.android.phone",
-        "com.android.server.telecom", "com.google.android.gms", "com.google.android.gsf",
-        "moe.shizuku.privileged.api", "io.github.cyb3rl00m.blindi",
+        "com.android.server.telecom", "moe.shizuku.privileged.api", "io.github.cyb3rl00m.blindi",
     )
 
     enum class PrivateDnsMode(val value: String) { OFF("off"), AUTOMATIC("opportunistic"), HOSTNAME("hostname") }

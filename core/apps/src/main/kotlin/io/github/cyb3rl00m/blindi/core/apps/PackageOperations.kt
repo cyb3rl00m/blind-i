@@ -53,9 +53,14 @@ class PackageOperations @Inject constructor(
         if (app.isSystem && !critical) add(PackageAction.UNINSTALL_USER)
     }
 
-    suspend fun perform(packageName: String, action: PackageAction): ActionOutcome {
+    /**
+     * [expert] lets the user disable Google core services (see [TrackingCatalog.expertAllowed]) after an
+     * explicit warning. It never unlocks any other critical package.
+     */
+    suspend fun perform(packageName: String, action: PackageAction, expert: Boolean = false): ActionOutcome {
         val app = inventory.state.value.inventory?.apps?.firstOrNull { it.packageName == packageName }
-        if (action.destructive && app?.classification?.risk == RiskClass.CRITICAL) {
+        val override = expert && packageName in TrackingCatalog.expertAllowed && action == PackageAction.DISABLE
+        if (action.destructive && app?.classification?.risk == RiskClass.CRITICAL && !override) {
             return ActionOutcome(Outcome.FAILED, "BLIND-I does not change critical system components.")
         }
         val result: OperationResult = when (action) {

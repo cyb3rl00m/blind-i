@@ -10,6 +10,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.cyb3rl00m.blindi.core.apps.AppInventoryRepository
+import io.github.cyb3rl00m.blindi.core.apps.InventoryState
+import io.github.cyb3rl00m.blindi.core.shizuku.PrivilegedGateway
+import io.github.cyb3rl00m.blindi.core.shizuku.ShizukuStatus
+import io.github.cyb3rl00m.blindi.core.vault.PassphrasePolicy
+import io.github.cyb3rl00m.blindi.core.vault.VaultSession
+import java.io.ByteArrayInputStream
 import io.github.cyb3rl00m.blindi.core.vault.UnlockResult
 import io.github.cyb3rl00m.blindi.core.vault.VaultEntry
 import io.github.cyb3rl00m.blindi.core.vault.VaultSessionHolder
@@ -26,22 +33,20 @@ sealed interface VaultUi {
     data object Loading : VaultUi
     data object NoVault : VaultUi
     data class Locked(val lockedUntil: Long) : VaultUi
-    data class Unlocked(val entries: List<VaultEntry>) : VaultUi
+    /** [hidden] maps package name to label for apps hidden from the launcher by the vault. */
+    data class Unlocked(val entries: List<VaultEntry>, val hidden: Map<String, String> = emptyMap()) : VaultUi
     data object KeyLost : VaultUi
 }
 
-/** Passphrase rules. A PIN alone is weak against offline guessing, so digits-only needs more length. */
-object PassphrasePolicy {
-    const val MIN_LENGTH = 8
-    const val MIN_DIGITS_ONLY = 12
+const val NOTE_MIME = "text/x-blindi-note"
 
-    fun problem(passphrase: String, confirm: String): String? = when {
-        passphrase.length < MIN_LENGTH -> "Use at least $MIN_LENGTH characters."
-        passphrase.all { it.isDigit() } && passphrase.length < MIN_DIGITS_ONLY ->
-            "A number-only PIN is easy to guess offline. Use words, or at least $MIN_DIGITS_ONLY digits."
-        passphrase != confirm -> "The passphrases do not match."
-        else -> null
-    }
+/** The hidden-app list is an ordinary encrypted vault entry, so it shares the vault's key, lock and deletion. */
+object HiddenApps {
+    const val MIME = "application/x-blindi-hidden-apps"
+    private fun clean(s: String) = s.replace('\t', ' ').replace('\n', ' ')
+    fun encode(apps: Map<String, String>): ByteArray = apps.entries.joinToString("\n") { "${clean(it.key)}\t${clean(it.value)}" }.toByteArray()
+    fun decode(bytes: ByteArray): Map<String, String> =
+        bytes.decodeToString().lineSequence().filter { '\t' in it }.associate { it.substringBefore('\t') to it.substringAfter('\t') }
 }
 
 @HiltViewModel
@@ -49,7 +54,12 @@ class VaultViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val store: VaultStore,
     private val holder: VaultSessionHolder,
+    private val gateway: PrivilegedGateway,
+    private val apps: AppInventoryRepository,
 ) : ViewModel() {
+
+    val shizuku: StateFlow<ShizukuStatus> = gateway.status
+    val inventory: StateFlow<InventoryState> = apps.state
 
     private val _ui = MutableStateFlow<VaultUi>(VaultUi.Loading)
     val ui: StateFlow<VaultUi> = _ui.asStateFlow()
@@ -73,7 +83,12 @@ class VaultViewModel @Inject constructor(
         _ui.value = when {
             !store.exists() -> VaultUi.NoVault.also { keyLost = false }
             keyLost -> VaultUi.KeyLost
-            session != null && session.isOpen -> VaultUi.Unlocked(runCatching { session.entries() }.getOrDefault(emptyList()))
+            session != null && session.isOpen -> {
+                val entries = runCatching { session.entries() }.getOrDefault(emptyList())
+                val hidden = entries.firstOrNull { it.mimeType == HiddenApps.MIME }
+                    ?.let { e -> runCatching { HiddenApps.decode(session.readBytes(e)) }.getOrNull() }.orEmpty()
+                VaultUi.Unlocked(entries.filterNot { it.mimeType == HiddenApps.MIME }, hidden)
+            }
             else -> VaultUi.Locked(store.lockedUntil())
         }
     }
@@ -173,6 +188,53 @@ class VaultViewModel @Inject constructor(
         holder.lock()
         store.destroy()
         "Vault deleted."
+    }
+
+    /** Saves a note; editing replaces the old encrypted entry. */
+    fun saveNote(title: String, text: String, replacing: VaultEntry?) = work {
+        val session = holder.session.value ?: return@work "Vault is locked."
+        val name = title.trim().ifEmpty { "Note" }
+        session.import(name, NOTE_MIME, ByteArrayInputStream(text.toByteArray()), System.currentTimeMillis())
+        replacing?.let(session::delete)
+        "Saved $name."
+    }
+
+    suspend fun readNote(entry: VaultEntry): String? = withContext(Dispatchers.Default) {
+        runCatching { holder.session.value?.readBytes(entry)?.decodeToString() }.getOrNull()
+    }
+
+    fun loadApps() {
+        if (inventory.value.inventory == null && !inventory.value.scanning) viewModelScope.launch { apps.refresh() }
+    }
+
+    private fun writeHidden(session: VaultSession, hidden: Map<String, String>) {
+        val old = session.entries().filter { it.mimeType == HiddenApps.MIME }
+        session.import("Hidden apps", HiddenApps.MIME, ByteArrayInputStream(HiddenApps.encode(hidden)), System.currentTimeMillis())
+        old.forEach(session::delete)
+    }
+
+    /**
+     * Disables the app for this user, which removes it from the launcher. Not recorded in the change history,
+     * because the history is not encrypted and would reveal what was hidden.
+     */
+    fun hide(packageName: String, label: String) = work {
+        val session = holder.session.value ?: return@work "Vault is locked."
+        val current = (ui.value as? VaultUi.Unlocked)?.hidden.orEmpty()
+        val result = gateway.disable(packageName)
+        if (!result.success) return@work "Could not hide $label: ${result.output}"
+        writeHidden(session, current + (packageName to label))
+        apps.refresh()
+        "$label is hidden. Its data stays on the phone; unhide it here."
+    }
+
+    fun unhide(packageName: String) = work {
+        val session = holder.session.value ?: return@work "Vault is locked."
+        val current = (ui.value as? VaultUi.Unlocked)?.hidden.orEmpty()
+        val result = gateway.enable(packageName)
+        if (!result.success) return@work "Could not unhide: ${result.output}"
+        writeHidden(session, current - packageName)
+        apps.refresh()
+        "${current[packageName] ?: packageName} is back in the launcher."
     }
 
     override fun onCleared() {

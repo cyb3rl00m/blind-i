@@ -24,9 +24,8 @@ import io.github.cyb3rl00m.blindi.core.device.DeviceAuditRepository
 import io.github.cyb3rl00m.blindi.core.model.Verification
 import io.github.cyb3rl00m.blindi.core.ui.BlindiDivider
 import io.github.cyb3rl00m.blindi.core.ui.FindingRow
-import io.github.cyb3rl00m.blindi.core.ui.HubRow
 import io.github.cyb3rl00m.blindi.core.ui.InfoRow
-import io.github.cyb3rl00m.blindi.core.ui.ScreenHeader
+import io.github.cyb3rl00m.blindi.core.ui.SubScreenHeader
 import io.github.cyb3rl00m.blindi.core.ui.SectionLabel
 import io.github.cyb3rl00m.blindi.core.ui.rememberFindingActionHandler
 import io.github.cyb3rl00m.blindi.core.ui.theme.BlindiColors
@@ -66,20 +65,19 @@ private val notChecked = listOf(
 )
 
 @Composable
-fun SecurityRoute(onOpenVault: () -> Unit, modifier: Modifier = Modifier) {
+fun SecurityRoute(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val viewModel: SecurityViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    SecurityScreen(state, viewModel::scan, onOpenVault, modifier)
+    SecurityScreen(state, viewModel::scan, onBack, modifier)
 }
 
 @Composable
-fun SecurityScreen(state: AuditState, onScan: () -> Unit, onOpenVault: () -> Unit, modifier: Modifier = Modifier) {
+fun SecurityScreen(state: AuditState, onScan: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val onAction = rememberFindingActionHandler()
     val findings = state.audit?.findings.orEmpty()
 
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        item { ScreenHeader("Security", "Device security audit and encrypted file vault.") }
-        item { HubRow("Encrypted vault", "Keep selected files encrypted with a passphrase", onOpenVault) }
+        item { SubScreenHeader("Device security", onBack, "What BLIND-I can and cannot verify on this device.") }
         item {
             Column {
                 TextButton(onClick = onScan, enabled = !state.scanning) {

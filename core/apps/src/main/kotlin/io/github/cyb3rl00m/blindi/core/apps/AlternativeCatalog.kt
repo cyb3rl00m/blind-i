@@ -115,6 +115,26 @@ object AlternativeCatalog {
             "You choose which weather source receives your location.",
         ),
         OpenSourceApp(
+            "Open Camera", "net.sourceforge.opencamera", "Camera", "Camera with manual controls, no ads and no network access.",
+            "Mark Harman", "GPL-3.0-or-later", true, "https://sourceforge.net/projects/opencamera/", DistributionSource.FDROID,
+            "No internet permission. Photo quality can be lower than the stock camera's processing.",
+        ),
+        OpenSourceApp(
+            "Proton VPN", "ch.protonvpn.android", "VPN", "VPN with a free plan without data limits; NetShield blocks ads and trackers.",
+            "Proton AG, Switzerland", "GPL-3.0-or-later", true, "https://github.com/ProtonVPN/android-app", DistributionSource.FDROID,
+            "Free plan available. Independently audited no-logs policy.",
+        ),
+        OpenSourceApp(
+            "Mullvad VPN", "net.mullvad.mullvadvpn", "VPN", "Paid VPN (about €5 a month) that needs no email or personal data.",
+            "Mullvad VPN AB, Sweden", "GPL-3.0-or-later", true, "https://github.com/mullvad/mullvadvpn-app", DistributionSource.FDROID,
+            "Account is a random number; pay with cash or crypto if you like. Built-in DNS content blocking.",
+        ),
+        OpenSourceApp(
+            "RethinkDNS", "com.celzero.bravedns", "VPN", "Free firewall and encrypted DNS that runs on the phone.",
+            "Celzero", "Apache-2.0", true, "https://github.com/celzero/rethink-app", DistributionSource.FDROID,
+            "Blocks trackers per app; can forward to WireGuard servers you choose.",
+        ),
+        OpenSourceApp(
             "Olauncher", "app.olauncher", "Launcher", "Minimal text-only home screen.",
             "Tanuj M.", "GPL-3.0-only", true, "https://github.com/tanujnotes/Olauncher", DistributionSource.FDROID,
             "No ads or tracking.",
@@ -155,6 +175,11 @@ object AlternativeCatalog {
         Replacement("Music", setOf("com.miui.player"), listOf("org.fossify.musicplayer")),
         Replacement("Podcasts", setOf("com.google.android.apps.podcasts"), listOf("de.danoeh.antennapod")),
         Replacement("Weather", setOf("com.miui.weather2"), listOf("org.breezyweather")),
+        Replacement(
+            "Camera",
+            setOf("com.sec.android.app.camera", "com.android.camera", "com.google.android.GoogleCamera", "com.oplus.camera"),
+            listOf("net.sourceforge.opencamera"),
+        ),
     )
 
     private val byPackage = apps.associateBy { it.packageName }
@@ -162,6 +187,11 @@ object AlternativeCatalog {
     fun app(packageName: String): OpenSourceApp? = byPackage[packageName]
 
     fun replacementFor(packageName: String): Replacement? = replacements.firstOrNull { packageName in it.proprietary }
+
+    /** Every catalogue app of a category, for "choose a different alternative". */
+    fun inCategory(category: String): List<OpenSourceApp> = apps.filter { it.category == category }
+
+    val vpnApps: List<OpenSourceApp> get() = inCategory("VPN")
 
     /** "Google Photos detected → Fossify Gallery", for active apps on this device. */
     fun suggestions(installed: List<InstalledApp>): List<Suggestion> =

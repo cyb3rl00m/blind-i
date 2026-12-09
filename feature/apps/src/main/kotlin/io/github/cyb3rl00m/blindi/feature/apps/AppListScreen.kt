@@ -37,7 +37,7 @@ import io.github.cyb3rl00m.blindi.core.ui.theme.BlindiColors
 import io.github.cyb3rl00m.blindi.core.ui.theme.MonoLabel
 
 @Composable
-fun AppListRoute(initialFilter: String?, onBack: () -> Unit, onOpenApp: (String) -> Unit) {
+fun AppListRoute(initialFilter: String?, onBack: (() -> Unit)?, onOpenApp: (String) -> Unit) {
     val viewModel: AppsViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf(AppFilter.entries.firstOrNull { it.name == initialFilter } ?: AppFilter.USER) }
@@ -46,7 +46,10 @@ fun AppListRoute(initialFilter: String?, onBack: () -> Unit, onOpenApp: (String)
     val shown = filterApps(apps, filter, query)
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        item { SubScreenHeader("Apps", onBack, if (state.scanning) "Scanning…" else "${shown.size} of ${apps.size} packages") }
+        item {
+            if (onBack != null) SubScreenHeader("Apps", onBack, if (state.scanning) "Scanning…" else "${shown.size} of ${apps.size} packages")
+            else Note(if (state.scanning) "Scanning…" else "${shown.size} of ${apps.size} packages", Modifier.padding(vertical = 12.dp))
+        }
         item {
             Column {
                 OutlinedTextField(

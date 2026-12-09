@@ -1,4 +1,4 @@
-package io.github.cyb3rl00m.blindi.feature.vault
+package io.github.cyb3rl00m.blindi.core.vault
 
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull

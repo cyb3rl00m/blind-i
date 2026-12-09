@@ -26,6 +26,7 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":core:apps"))
     implementation(project(":core:shizuku"))
+    implementation(project(":core:flows"))
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.hilt.android)

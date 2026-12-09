@@ -25,6 +25,8 @@ kotlin {
 dependencies {
     implementation(project(":core:ui"))
     implementation(project(":core:vault"))
+    implementation(project(":core:apps"))
+    implementation(project(":core:shizuku"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

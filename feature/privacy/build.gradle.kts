@@ -29,6 +29,7 @@ dependencies {
     implementation(project(":core:dnsfilter"))
     implementation(project(":core:shizuku"))
     implementation(project(":core:database"))
+    implementation(project(":core:flows"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

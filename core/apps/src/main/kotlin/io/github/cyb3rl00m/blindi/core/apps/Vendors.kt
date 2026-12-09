@@ -28,6 +28,16 @@ object Vendors {
         Vendor.OTHER -> "Settings → Network (or Connections) → Private DNS. Search Settings for \"Private DNS\" if you cannot find it."
     }
 
+    /** Where to tap seven times to unlock Developer options. */
+    fun developerOptionsPath(vendor: Vendor): String = when (vendor) {
+        Vendor.SAMSUNG -> "Settings → About phone → Software information → tap Build number 7 times"
+        Vendor.XIAOMI -> "Settings → About phone → tap OS version (HyperOS) or MIUI version 7 times"
+        Vendor.GOOGLE, Vendor.MOTOROLA -> "Settings → About phone → tap Build number 7 times"
+        Vendor.OPPO -> "Settings → About device → Version → tap Build number 7 times"
+        Vendor.VIVO -> "Settings → About phone → tap Software version 7 times"
+        Vendor.OTHER -> "Settings → About phone → tap Build number 7 times (search Settings for \"Build number\")"
+    }
+
     /** Manufacturer quirks that affect Shizuku and ADB-level changes. */
     fun shizukuNotes(vendor: Vendor): String = when (vendor) {
         Vendor.SAMSUNG ->

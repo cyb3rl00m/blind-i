@@ -32,6 +32,7 @@ include(
     ":core:shizuku",
     ":core:dnsfilter",
     ":core:vault",
+    ":core:flows",
     ":feature:dashboard",
     ":feature:privacy",
     ":feature:apps",
@@ -39,4 +40,5 @@ include(
     ":feature:security",
     ":feature:vault",
     ":feature:settings",
+    ":feature:onboarding",
 )

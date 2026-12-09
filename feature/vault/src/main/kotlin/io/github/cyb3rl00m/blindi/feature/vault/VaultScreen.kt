@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,7 +28,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,7 +53,11 @@ import io.github.cyb3rl00m.blindi.core.ui.ConfirmDialog
 import io.github.cyb3rl00m.blindi.core.ui.ConfirmSection
 import io.github.cyb3rl00m.blindi.core.ui.InfoRow
 import io.github.cyb3rl00m.blindi.core.ui.Note
+import io.github.cyb3rl00m.blindi.core.ui.PrimaryButton
+import io.github.cyb3rl00m.blindi.core.ui.ScreenHeader
 import io.github.cyb3rl00m.blindi.core.ui.SectionLabel
+import io.github.cyb3rl00m.blindi.core.ui.SegmentedTabs
+import io.github.cyb3rl00m.blindi.core.shizuku.ShizukuStatus
 import io.github.cyb3rl00m.blindi.core.ui.SubScreenHeader
 import io.github.cyb3rl00m.blindi.core.ui.theme.BlindiColors
 import io.github.cyb3rl00m.blindi.core.vault.VaultEntry
@@ -79,8 +88,13 @@ private fun PassphraseField(value: String, onChange: (String) -> Unit, label: St
 }
 
 @Composable
-fun VaultRoute(onBack: () -> Unit) {
+fun VaultRoute(onBack: (() -> Unit)?) {
     val viewModel: VaultViewModel = hiltViewModel()
+    val shizuku by viewModel.shizuku.collectAsStateWithLifecycle()
+    val inventory by viewModel.inventory.collectAsStateWithLifecycle()
+    var segment by rememberSaveable { mutableIntStateOf(0) }
+    var editing by remember { mutableStateOf<NoteDraft?>(null) }
+    LaunchedEffect(segment) { if (segment == 3) viewModel.loadApps() }
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
@@ -127,10 +141,9 @@ fun VaultRoute(onBack: () -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         item {
-            SubScreenHeader(
-                "Encrypted vault", onBack,
-                "Files you add are encrypted on this phone with AES-256-GCM. Screenshots are blocked here, and the vault locks when you leave.",
-            )
+            val intro = "Files, photos, notes and hidden apps, encrypted on this phone with AES-256-GCM. " +
+                "Screenshots are blocked here, and the vault locks when you leave."
+            if (onBack != null) SubScreenHeader("Encrypted vault", onBack, intro) else ScreenHeader("Vault", intro)
         }
         item {
             Column {
@@ -181,24 +194,94 @@ fun VaultRoute(onBack: () -> Unit) {
             }
             is VaultUi.Unlocked -> {
                 item {
-                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { awaitingPicker[0] = true; picker.launch(arrayOf("*/*")) }, enabled = !busy) { Text("Add files") }
-                        OutlinedButton(onClick = viewModel::lock) { Text("Lock") }
+                    Column(Modifier.padding(top = 12.dp)) {
+                        SegmentedTabs(listOf("Files", "Photos", "Notes", "Hidden apps"), segment, { segment = it })
                     }
                 }
-                item { SectionLabel("Files · ${state.entries.size}") }
-                if (state.entries.isEmpty()) item { Note("The vault is empty.") }
-                items(state.entries, key = { it.id }) { entry ->
-                    Column {
-                        InfoRow(entry.name, "${entry.size.readableSize()} · ${entry.mimeType} · added ${DateFormat.getDateInstance().format(Date(entry.addedAt))}")
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (entry.mimeType.startsWith("image/")) {
-                                TextButton(onClick = { scope.launch { preview = entry to viewModel.preview(entry) } }) { Text("View") }
+                val photos = state.entries.filter { it.mimeType.startsWith("image/") || it.mimeType.startsWith("video/") }
+                val notes = state.entries.filter { it.mimeType == NOTE_MIME }
+                val files = state.entries - photos.toSet() - notes.toSet()
+                when (segment) {
+                    0, 1 -> {
+                        val shown = if (segment == 0) files else photos
+                        item(key = "add_$segment") {
+                            Row(Modifier.animateItem().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PrimaryButton(if (segment == 0) "Add files" else "Add photos", onClick = {
+                                    awaitingPicker[0] = true
+                                    picker.launch(if (segment == 0) arrayOf("*/*") else arrayOf("image/*", "video/*"))
+                                }, enabled = !busy)
+                                OutlinedButton(onClick = viewModel::lock) { Text("Lock") }
                             }
-                            TextButton(onClick = { exportTarget = entry; awaitingPicker[0] = true; exporter.launch(entry.name) }) { Text("Export") }
-                            TextButton(onClick = { deleteTarget = entry }) { Text("Delete") }
                         }
-                        BlindiDivider()
+                        item(key = "label_$segment") { SectionLabel("${if (segment == 0) "Files" else "Photos"} · ${shown.size}", Modifier.animateItem()) }
+                        if (shown.isEmpty()) item(key = "empty_$segment") { Note("Nothing here yet.", Modifier.animateItem()) }
+                        items(shown, key = { it.id }) { entry ->
+                            Column(Modifier.animateItem()) {
+                                InfoRow(entry.name, "${entry.size.readableSize()} · ${entry.mimeType} · added ${DateFormat.getDateInstance().format(Date(entry.addedAt))}")
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    if (entry.mimeType.startsWith("image/")) {
+                                        TextButton(onClick = { scope.launch { preview = entry to viewModel.preview(entry) } }) { Text("View") }
+                                    }
+                                    TextButton(onClick = { exportTarget = entry; awaitingPicker[0] = true; exporter.launch(entry.name) }) { Text("Export") }
+                                    TextButton(onClick = { deleteTarget = entry }) { Text("Delete") }
+                                }
+                                BlindiDivider()
+                            }
+                        }
+                    }
+                    2 -> {
+                        item(key = "add_note") {
+                            Row(Modifier.animateItem().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PrimaryButton("New note", onClick = { editing = NoteDraft(null, "", "") }, enabled = !busy)
+                                OutlinedButton(onClick = viewModel::lock) { Text("Lock") }
+                            }
+                        }
+                        item(key = "label_notes") { SectionLabel("Notes · ${notes.size}", Modifier.animateItem()) }
+                        if (notes.isEmpty()) item(key = "empty_notes") { Note("Notes are written and stored encrypted; they never touch the clipboard or a file.", Modifier.animateItem()) }
+                        items(notes, key = { it.id }) { entry ->
+                            Column(Modifier.animateItem()) {
+                                InfoRow(entry.name, "Edited ${DateFormat.getDateTimeInstance().format(Date(entry.addedAt))}")
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(onClick = { scope.launch { viewModel.readNote(entry)?.let { editing = NoteDraft(entry, entry.name, it) } } }) { Text("Open") }
+                                    TextButton(onClick = { deleteTarget = entry }) { Text("Delete") }
+                                }
+                                BlindiDivider()
+                            }
+                        }
+                    }
+                    else -> {
+                        item(key = "hidden_intro") {
+                            Column(Modifier.animateItem()) {
+                                Note(
+                                    "Hidden apps are turned off for your user, so they leave the home screen and app drawer and cannot run. " +
+                                        "Their data stays. The list of hidden apps is stored encrypted in the vault.",
+                                    Modifier.padding(top = 8.dp),
+                                )
+                                if (shizuku !is ShizukuStatus.Ready) {
+                                    Note("Hiding apps needs Shizuku. Start it from the Apps tab, then come back.", color = BlindiColors.Warning)
+                                }
+                            }
+                        }
+                        item(key = "label_hidden") { SectionLabel("Hidden · ${state.hidden.size}", Modifier.animateItem()) }
+                        items(state.hidden.entries.toList(), key = { "hidden_" + it.key }) { (pkg, label) ->
+                            Row(Modifier.animateItem(), verticalAlignment = Alignment.CenterVertically) {
+                                InfoRow(label, pkg, Modifier.weight(1f))
+                                TextButton(onClick = { viewModel.unhide(pkg) }, enabled = !busy && shizuku is ShizukuStatus.Ready) { Text("Unhide") }
+                            }
+                        }
+                        if (shizuku is ShizukuStatus.Ready) {
+                            val candidates = inventory.inventory?.apps.orEmpty()
+                                .filter { !it.isSystem && it.enabled && it.installedForUser && it.packageName != context.packageName && it.packageName !in state.hidden }
+                                .sortedBy { it.label.lowercase() }
+                            item(key = "label_hide") { SectionLabel("Hide an app", Modifier.animateItem()) }
+                            if (inventory.scanning) item(key = "scanning") { Note("Loading apps…", Modifier.animateItem()) }
+                            items(candidates, key = { "cand_" + it.packageName }) { app ->
+                                Row(Modifier.animateItem(), verticalAlignment = Alignment.CenterVertically) {
+                                    InfoRow(app.label, app.packageName, Modifier.weight(1f))
+                                    TextButton(onClick = { viewModel.hide(app.packageName, app.label) }, enabled = !busy) { Text("Hide") }
+                                }
+                            }
+                        }
                     }
                 }
                 item {
@@ -245,6 +328,13 @@ fun VaultRoute(onBack: () -> Unit) {
             onDismiss = viewModel::dismissOriginals,
         )
     }
+    editing?.let { draft ->
+        NoteEditor(
+            draft,
+            onSave = { title, text -> editing = null; viewModel.saveNote(title, text, draft.entry) },
+            onDismiss = { editing = null },
+        )
+    }
     deleteTarget?.let { entry ->
         ConfirmDialog(
             title = "Delete ${entry.name}?",
@@ -285,4 +375,29 @@ fun VaultRoute(onBack: () -> Unit) {
             dismissButton = { TextButton(onClick = { destroyText = null }) { Text("Cancel") } },
         )
     }
+}
+
+private data class NoteDraft(val entry: VaultEntry?, val title: String, val text: String)
+
+@Composable
+private fun NoteEditor(draft: NoteDraft, onSave: (String, String) -> Unit, onDismiss: () -> Unit) {
+    var title by remember(draft) { mutableStateOf(draft.title) }
+    var text by remember(draft) { mutableStateOf(draft.text) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = BlindiColors.SurfaceElevated,
+        title = { Text(if (draft.entry == null) "New note" else "Edit note") },
+        text = {
+            Column {
+                OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    text, { text = it }, label = { Text("Note") },
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(title, text) }) { Text("Save encrypted") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

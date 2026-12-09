@@ -26,7 +26,7 @@ import io.github.cyb3rl00m.blindi.core.device.AppSelfInspector
 import io.github.cyb3rl00m.blindi.core.model.OperationRecord
 import io.github.cyb3rl00m.blindi.core.ui.BlindiDivider
 import io.github.cyb3rl00m.blindi.core.ui.InfoRow
-import io.github.cyb3rl00m.blindi.core.ui.ScreenHeader
+import io.github.cyb3rl00m.blindi.core.ui.SubScreenHeader
 import io.github.cyb3rl00m.blindi.core.ui.SectionLabel
 import io.github.cyb3rl00m.blindi.core.ui.theme.BlindiColors
 import io.github.cyb3rl00m.blindi.core.apps.PackageOperations
@@ -73,11 +73,11 @@ private val principles = listOf(
 )
 
 @Composable
-fun SettingsRoute(modifier: Modifier = Modifier) {
+fun SettingsRoute(onBack: () -> Unit, onRunSetup: () -> Unit, modifier: Modifier = Modifier) {
     val viewModel: SettingsViewModel = hiltViewModel()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
-    SettingsScreen(viewModel.appInfo, history, message, viewModel::canUndo, viewModel::undo, modifier)
+    SettingsScreen(viewModel.appInfo, history, message, viewModel::canUndo, viewModel::undo, onBack, onRunSetup, modifier)
 }
 
 @Composable
@@ -87,11 +87,14 @@ fun SettingsScreen(
     message: String?,
     canUndo: (OperationRecord) -> Boolean,
     onUndo: (OperationRecord) -> Unit,
+    onBack: () -> Unit,
+    onRunSetup: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uriHandler = LocalUriHandler.current
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        item { ScreenHeader("Settings", "About BLIND-I and what it has changed on this device.") }
+        item { SubScreenHeader("Settings", onBack, "About BLIND-I and what it has changed on this device.") }
+        item { TextButton(onClick = onRunSetup) { Text("Run the setup again") } }
 
         item { SectionLabel("This app") }
         item {

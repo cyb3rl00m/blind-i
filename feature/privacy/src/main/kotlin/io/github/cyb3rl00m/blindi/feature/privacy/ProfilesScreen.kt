@@ -38,8 +38,6 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.cyb3rl00m.blindi.core.apps.AppInventoryRepository
 import io.github.cyb3rl00m.blindi.core.apps.Outcome
-import io.github.cyb3rl00m.blindi.core.apps.PackageAction
-import io.github.cyb3rl00m.blindi.core.apps.PackageOperations
 import io.github.cyb3rl00m.blindi.core.apps.PlanAction
 import io.github.cyb3rl00m.blindi.core.apps.PlanItem
 import io.github.cyb3rl00m.blindi.core.apps.PrivacyProfile
@@ -47,9 +45,7 @@ import io.github.cyb3rl00m.blindi.core.apps.ProfilePlan
 import io.github.cyb3rl00m.blindi.core.apps.ProfilePlanner
 import io.github.cyb3rl00m.blindi.core.apps.ManualTarget
 import io.github.cyb3rl00m.blindi.core.apps.Reversibility
-import io.github.cyb3rl00m.blindi.core.database.OperationHistoryRepository
 import io.github.cyb3rl00m.blindi.core.device.DeviceAuditRepository
-import io.github.cyb3rl00m.blindi.core.shizuku.PrivilegedCommands
 import io.github.cyb3rl00m.blindi.core.shizuku.PrivilegedGateway
 import io.github.cyb3rl00m.blindi.core.shizuku.ShizukuStatus
 import io.github.cyb3rl00m.blindi.core.ui.BlindiDivider
@@ -65,19 +61,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.time.Clock
+import io.github.cyb3rl00m.blindi.core.apps.ItemResult
+import io.github.cyb3rl00m.blindi.core.apps.ProfileApplier
 import javax.inject.Inject
-
-data class ItemResult(val title: String, val outcome: Outcome, val message: String)
 
 @HiltViewModel
 class ProfilesViewModel @Inject constructor(
     private val apps: AppInventoryRepository,
     private val device: DeviceAuditRepository,
     private val gateway: PrivilegedGateway,
-    private val operations: PackageOperations,
-    private val history: OperationHistoryRepository,
-    private val clock: Clock,
+    private val applier: ProfileApplier,
 ) : ViewModel() {
     val inventory = apps.state
     val audit = device.state
@@ -104,23 +97,7 @@ class ProfilesViewModel @Inject constructor(
         viewModelScope.launch {
             _running.value = true
             _results.value = emptyList()
-            for (item in items) {
-                val result = when (val action = item.action) {
-                    is PlanAction.DisablePackage -> operations.perform(action.packageName, PackageAction.DISABLE)
-                        .let { ItemResult(item.title, it.outcome, it.message) }
-                    is PlanAction.SetPrivateDns -> {
-                        val r = gateway.setPrivateDns(PrivilegedCommands.PrivateDnsMode.HOSTNAME, action.hostname)
-                        val outcome = if (r.success) Outcome.SUCCESS else Outcome.FAILED
-                        history.record(
-                            clock.millis(), "android.settings", "PRIVATE_DNS", outcome.name,
-                            "Profile change · ${action.hostname}\n${r.output.take(300)}\nTo undo: Privacy → Private DNS.",
-                        )
-                        ItemResult(item.title, outcome, if (r.success) "Private DNS set." else "Failed: ${r.output}")
-                    }
-                    is PlanAction.Manual -> continue
-                }
-                _results.value = _results.value + result
-            }
+            applier.apply(items) { _results.value = _results.value + it }
             device.refresh()
             _running.value = false
         }

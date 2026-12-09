@@ -68,6 +68,8 @@ dependencies {
     implementation(project(":feature:vault"))
     implementation(project(":core:vault"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:onboarding"))
+    implementation(project(":core:flows"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
