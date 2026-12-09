@@ -222,12 +222,12 @@ object SecurityAssessor {
     internal fun shizuku(installed: Boolean?) = when (installed) {
         true -> Finding(
             "shizuku", "Shizuku", "App installed",
-            "Shizuku is present. BLIND-I does not use it yet; authorisation arrives with the Shizuku control center.",
+            "Shizuku is present. Connection and authorisation status: Apps → Shizuku.",
             Verification.DETECTED, Assessment.INFO,
         )
         false -> Finding(
             "shizuku", "Shizuku", "Not installed",
-            "BLIND-I works without Shizuku. Shizuku will add optional features such as disabling apps.",
+            "BLIND-I works without Shizuku. Shizuku adds optional features such as disabling preinstalled apps.",
             Verification.DETECTED, Assessment.INFO,
         )
         null -> Finding(

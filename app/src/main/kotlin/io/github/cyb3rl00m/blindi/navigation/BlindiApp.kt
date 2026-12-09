@@ -52,6 +52,7 @@ import io.github.cyb3rl00m.blindi.feature.privacy.PrivacyHubScreen
 import io.github.cyb3rl00m.blindi.feature.privacy.TrackersRoute
 import io.github.cyb3rl00m.blindi.feature.security.SecurityRoute
 import io.github.cyb3rl00m.blindi.feature.settings.SettingsRoute
+import io.github.cyb3rl00m.blindi.feature.vault.VaultRoute
 
 enum class TopLevelDestination(val route: String, val label: String, @param:DrawableRes val icon: Int) {
     HOME("home", "Home", R.drawable.ic_nav_home),
@@ -75,6 +76,7 @@ object Routes {
     const val ALTERNATIVES = "apps/alternatives"
     const val ALTERNATIVE = "apps/alternative/{pkg}?vs={vs}"
     const val MINIMALIST = "apps/minimalist"
+    const val VAULT = "security/vault"
 
     fun alternative(pkg: String, vs: String? = null) = if (vs == null) "apps/alternative/$pkg" else "apps/alternative/$pkg?vs=$vs"
 
@@ -191,7 +193,10 @@ fun BlindiApp() {
             }
             composable(Routes.SHIZUKU) { ShizukuRoute(onBack = back) }
 
-            composable(TopLevelDestination.SECURITY.route) { Screen("security") { SecurityRoute() } }
+            composable(TopLevelDestination.SECURITY.route) {
+                Screen("security") { SecurityRoute(onOpenVault = { nav.navigate(Routes.VAULT) }) }
+            }
+            composable(Routes.VAULT) { VaultRoute(onBack = back) }
             composable(TopLevelDestination.SETTINGS.route) { Screen("settings") { SettingsRoute() } }
         }
     }

@@ -24,6 +24,7 @@ import io.github.cyb3rl00m.blindi.core.device.DeviceAuditRepository
 import io.github.cyb3rl00m.blindi.core.model.Verification
 import io.github.cyb3rl00m.blindi.core.ui.BlindiDivider
 import io.github.cyb3rl00m.blindi.core.ui.FindingRow
+import io.github.cyb3rl00m.blindi.core.ui.HubRow
 import io.github.cyb3rl00m.blindi.core.ui.InfoRow
 import io.github.cyb3rl00m.blindi.core.ui.ScreenHeader
 import io.github.cyb3rl00m.blindi.core.ui.SectionLabel
@@ -60,24 +61,25 @@ private val verificationMeaning = listOf(
 /** Checks a normal app cannot perform today; listed so the audit does not look more complete than it is. */
 private val notChecked = listOf(
     "Bootloader and verified boot state" to "Not exposed to ordinary apps. Requires hardware attestation (investigated later).",
-    "Wireless debugging" to "No public API reports it. Planned with the Shizuku control center (Phase 3).",
-    "App permissions and trackers" to "Arrives with the device scanner (Phase 2).",
+    "Wireless debugging" to "No public API reports it. Check Developer options yourself.",
+    "App permissions and trackers" to "Not part of this audit. See Privacy → Permission audit and Trackers.",
 )
 
 @Composable
-fun SecurityRoute(modifier: Modifier = Modifier) {
+fun SecurityRoute(onOpenVault: () -> Unit, modifier: Modifier = Modifier) {
     val viewModel: SecurityViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    SecurityScreen(state, viewModel::scan, modifier)
+    SecurityScreen(state, viewModel::scan, onOpenVault, modifier)
 }
 
 @Composable
-fun SecurityScreen(state: AuditState, onScan: () -> Unit, modifier: Modifier = Modifier) {
+fun SecurityScreen(state: AuditState, onScan: () -> Unit, onOpenVault: () -> Unit, modifier: Modifier = Modifier) {
     val onAction = rememberFindingActionHandler()
     val findings = state.audit?.findings.orEmpty()
 
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        item { ScreenHeader("Security audit", "What BLIND-I can and cannot verify on this device.") }
+        item { ScreenHeader("Security", "Device security audit and encrypted file vault.") }
+        item { HubRow("Encrypted vault", "Keep selected files encrypted with a passphrase", onOpenVault) }
         item {
             Column {
                 TextButton(onClick = onScan, enabled = !state.scanning) {

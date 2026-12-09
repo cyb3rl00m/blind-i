@@ -51,6 +51,8 @@ dependencies {
     implementation(project(":feature:apps"))
     implementation(project(":feature:minimalist"))
     implementation(project(":feature:security"))
+    implementation(project(":feature:vault"))
+    implementation(project(":core:vault"))
     implementation(project(":feature:settings"))
 
     implementation(libs.androidx.core.ktx)

@@ -31,10 +31,12 @@ include(
     ":core:apps",
     ":core:shizuku",
     ":core:dnsfilter",
+    ":core:vault",
     ":feature:dashboard",
     ":feature:privacy",
     ":feature:apps",
     ":feature:minimalist",
     ":feature:security",
+    ":feature:vault",
     ":feature:settings",
 )

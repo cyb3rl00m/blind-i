@@ -1,0 +1,181 @@
+package io.github.cyb3rl00m.blindi.feature.vault
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.cyb3rl00m.blindi.core.vault.UnlockResult
+import io.github.cyb3rl00m.blindi.core.vault.VaultEntry
+import io.github.cyb3rl00m.blindi.core.vault.VaultSessionHolder
+import io.github.cyb3rl00m.blindi.core.vault.VaultStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+sealed interface VaultUi {
+    data object Loading : VaultUi
+    data object NoVault : VaultUi
+    data class Locked(val lockedUntil: Long) : VaultUi
+    data class Unlocked(val entries: List<VaultEntry>) : VaultUi
+    data object KeyLost : VaultUi
+}
+
+/** Passphrase rules. A PIN alone is weak against offline guessing, so digits-only needs more length. */
+object PassphrasePolicy {
+    const val MIN_LENGTH = 8
+    const val MIN_DIGITS_ONLY = 12
+
+    fun problem(passphrase: String, confirm: String): String? = when {
+        passphrase.length < MIN_LENGTH -> "Use at least $MIN_LENGTH characters."
+        passphrase.all { it.isDigit() } && passphrase.length < MIN_DIGITS_ONLY ->
+            "A number-only PIN is easy to guess offline. Use words, or at least $MIN_DIGITS_ONLY digits."
+        passphrase != confirm -> "The passphrases do not match."
+        else -> null
+    }
+}
+
+@HiltViewModel
+class VaultViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val store: VaultStore,
+    private val holder: VaultSessionHolder,
+) : ViewModel() {
+
+    private val _ui = MutableStateFlow<VaultUi>(VaultUi.Loading)
+    val ui: StateFlow<VaultUi> = _ui.asStateFlow()
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    /** Imported files whose originals the user may want to delete. */
+    private val _imported = MutableStateFlow<List<Uri>>(emptyList())
+    val imported: StateFlow<List<Uri>> = _imported.asStateFlow()
+
+    @Volatile private var keyLost = false
+
+    init {
+        refresh()
+    }
+
+    private fun refresh() {
+        val session = holder.session.value
+        _ui.value = when {
+            !store.exists() -> VaultUi.NoVault.also { keyLost = false }
+            keyLost -> VaultUi.KeyLost
+            session != null && session.isOpen -> VaultUi.Unlocked(runCatching { session.entries() }.getOrDefault(emptyList()))
+            else -> VaultUi.Locked(store.lockedUntil())
+        }
+    }
+
+    private fun work(block: suspend () -> String?) {
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            _message.value = try {
+                withContext(Dispatchers.Default) { block() }
+            } catch (e: Exception) {
+                "Failed: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                _busy.value = false
+                refresh()
+            }
+        }
+    }
+
+    fun create(passphrase: String, confirm: String) {
+        PassphrasePolicy.problem(passphrase, confirm)?.let { _message.value = it; return }
+        work {
+            holder.set(store.create(passphrase.toCharArray()))
+            "Vault created."
+        }
+    }
+
+    fun unlock(passphrase: String) = work {
+        when (val r = store.unlock(passphrase.toCharArray())) {
+            is UnlockResult.Success -> { holder.set(r.session); null }
+            is UnlockResult.WrongPassphrase -> "Wrong passphrase (${r.failures} failed attempt${if (r.failures == 1) "" else "s"})."
+            is UnlockResult.LockedOut -> "Too many attempts. Try again later."
+            UnlockResult.KeyLost -> { keyLost = true; "The device key for this vault no longer exists." }
+        }
+    }
+
+    fun lock() {
+        holder.lock()
+        _imported.value = emptyList()
+        refresh()
+    }
+
+    fun import(uris: List<Uri>) = work {
+        val session = holder.session.value ?: return@work "Vault is locked."
+        val resolver = context.contentResolver
+        var count = 0
+        uris.forEach { uri ->
+            val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            } ?: uri.lastPathSegment ?: "file"
+            val mime = resolver.getType(uri) ?: "application/octet-stream"
+            resolver.openInputStream(uri)?.use { session.import(name, mime, it, System.currentTimeMillis()) } ?: error("Could not open $name")
+            count++
+        }
+        _imported.value = uris
+        "Added $count file${if (count == 1) "" else "s"}. The originals are still in their old location."
+    }
+
+    fun deleteOriginals() = work {
+        val results = _imported.value.map { uri -> runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false) }
+        _imported.value = emptyList()
+        val deleted = results.count { it }
+        if (deleted == results.size) "Deleted $deleted original${if (deleted == 1) "" else "s"}."
+        else "Deleted $deleted of ${results.size}. The app that holds the others does not allow deleting from here; remove them in your file manager."
+    }
+
+    fun dismissOriginals() {
+        _imported.value = emptyList()
+    }
+
+    fun export(entry: VaultEntry, uri: Uri) = work {
+        val session = holder.session.value ?: return@work "Vault is locked."
+        context.contentResolver.openOutputStream(uri)?.use { session.export(entry, it) } ?: error("Could not open destination")
+        "Exported ${entry.name}. The exported copy is not encrypted."
+    }
+
+    suspend fun preview(entry: VaultEntry): Bitmap? = withContext(Dispatchers.Default) {
+        val session = holder.session.value ?: return@withContext null
+        runCatching { session.readBytes(entry).let { bytes -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size).also { bytes.fill(0) } } }.getOrNull()
+    }
+
+    fun delete(entry: VaultEntry) = work {
+        holder.session.value?.delete(entry)
+        "Deleted ${entry.name} from the vault."
+    }
+
+    fun changePassphrase(passphrase: String, confirm: String) {
+        PassphrasePolicy.problem(passphrase, confirm)?.let { _message.value = it; return }
+        work {
+            val session = holder.session.value ?: return@work "Vault is locked."
+            store.changePassphrase(session, passphrase.toCharArray())
+            "Passphrase changed."
+        }
+    }
+
+    fun destroy() = work {
+        holder.lock()
+        store.destroy()
+        "Vault deleted."
+    }
+
+    override fun onCleared() {
+        holder.lock()
+    }
+}
