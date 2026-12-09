@@ -29,7 +29,11 @@ import io.github.cyb3rl00m.blindi.core.ui.InfoRow
 import io.github.cyb3rl00m.blindi.core.ui.ScreenHeader
 import io.github.cyb3rl00m.blindi.core.ui.SectionLabel
 import io.github.cyb3rl00m.blindi.core.ui.theme.BlindiColors
+import io.github.cyb3rl00m.blindi.core.apps.PackageOperations
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import java.time.Instant
@@ -42,10 +46,20 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     inspector: AppSelfInspector,
     history: OperationHistoryRepository,
+    private val operations: PackageOperations,
 ) : ViewModel() {
     val appInfo: AppSelfInfo = inspector.inspect()
     val history: StateFlow<List<OperationRecord>> =
         history.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    fun canUndo(record: OperationRecord) = operations.canUndo(record)
+
+    fun undo(record: OperationRecord) {
+        viewModelScope.launch { _message.value = operations.undo(record).message }
+    }
 }
 
 private const val SOURCE_URL = "https://github.com/cyb3rl00m/blind-i"
@@ -62,11 +76,19 @@ private val principles = listOf(
 fun SettingsRoute(modifier: Modifier = Modifier) {
     val viewModel: SettingsViewModel = hiltViewModel()
     val history by viewModel.history.collectAsStateWithLifecycle()
-    SettingsScreen(viewModel.appInfo, history, modifier)
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    SettingsScreen(viewModel.appInfo, history, message, viewModel::canUndo, viewModel::undo, modifier)
 }
 
 @Composable
-fun SettingsScreen(appInfo: AppSelfInfo, history: List<OperationRecord>, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    appInfo: AppSelfInfo,
+    history: List<OperationRecord>,
+    message: String?,
+    canUndo: (OperationRecord) -> Boolean,
+    onUndo: (OperationRecord) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val uriHandler = LocalUriHandler.current
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         item { ScreenHeader("Settings", "About BLIND-I and what it has changed on this device.") }
@@ -96,7 +118,12 @@ fun SettingsScreen(appInfo: AppSelfInfo, history: List<OperationRecord>, modifie
             }
         }
 
-        item { SectionLabel("Change history") }
+        item {
+            Column {
+                SectionLabel("Change history")
+                message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = BlindiColors.TextSecondary) }
+            }
+        }
         if (history.isEmpty()) {
             item {
                 Text(
@@ -112,6 +139,7 @@ fun SettingsScreen(appInfo: AppSelfInfo, history: List<OperationRecord>, modifie
                     "${record.action} · ${record.outcome}",
                     "${record.packageName}\n${formatDateTime(record.timestampEpochMillis)}\n${record.details}",
                 )
+                if (canUndo(record)) TextButton(onClick = { onUndo(record) }) { Text("Undo") }
                 BlindiDivider()
             }
         }

@@ -22,6 +22,8 @@ kotlin {
 
 dependencies {
     api(project(":core:model"))
+    api(project(":core:shizuku"))
+    api(project(":core:database"))
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     api(libs.kotlinx.coroutines.core)

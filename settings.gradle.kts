@@ -29,6 +29,7 @@ include(
     ":core:database",
     ":core:device",
     ":core:apps",
+    ":core:shizuku",
     ":feature:dashboard",
     ":feature:privacy",
     ":feature:apps",

@@ -32,6 +32,8 @@ import io.github.cyb3rl00m.blindi.feature.apps.AppDetailRoute
 import io.github.cyb3rl00m.blindi.feature.apps.AppListRoute
 import io.github.cyb3rl00m.blindi.feature.apps.AppsHubEntry
 import io.github.cyb3rl00m.blindi.feature.apps.AppsHubScreen
+import io.github.cyb3rl00m.blindi.feature.apps.DeGoogleRoute
+import io.github.cyb3rl00m.blindi.feature.apps.ShizukuRoute
 import io.github.cyb3rl00m.blindi.feature.dashboard.DashboardRoute
 import io.github.cyb3rl00m.blindi.feature.dashboard.ReportRoute
 import io.github.cyb3rl00m.blindi.feature.privacy.PermissionAuditRoute
@@ -56,6 +58,8 @@ object Routes {
     const val TRACKERS = "privacy/trackers"
     const val APP_LIST = "apps/list?filter={filter}"
     const val APP_DETAIL = "apps/detail/{pkg}"
+    const val DEGOOGLE = "apps/degoogle"
+    const val SHIZUKU = "apps/shizuku"
 
     fun appList(filter: String? = null) = if (filter == null) "apps/list" else "apps/list?filter=$filter"
     fun appDetail(pkg: String) = "apps/detail/$pkg"
@@ -104,6 +108,12 @@ fun BlindiApp() {
                     AppsHubScreen(
                         onOpenList = { nav.navigate(Routes.appList()) },
                         entries = listOf(
+                            AppsHubEntry("De-Google center", "Google and manufacturer apps, rated for this device") {
+                                nav.navigate(Routes.DEGOOGLE)
+                            },
+                            AppsHubEntry("Shizuku", "Optional: enables disabling apps and other system changes") {
+                                nav.navigate(Routes.SHIZUKU)
+                            },
                             AppsHubEntry("Safe to disable", "Preinstalled apps BLIND-I rates as safe candidates on this device") {
                                 nav.navigate(Routes.appList("SAFE"))
                             },
@@ -119,8 +129,12 @@ fun BlindiApp() {
                 AppListRoute(entry.arguments?.getString("filter"), onBack = back, onOpenApp = openApp)
             }
             composable(Routes.APP_DETAIL) { entry ->
-                AppDetailRoute(entry.arguments?.getString("pkg").orEmpty(), onBack = back)
+                AppDetailRoute(entry.arguments?.getString("pkg").orEmpty(), onBack = back, onOpenShizuku = { nav.navigate(Routes.SHIZUKU) })
             }
+            composable(Routes.DEGOOGLE) {
+                DeGoogleRoute(onBack = back, onOpenApp = openApp, onOpenShizuku = { nav.navigate(Routes.SHIZUKU) })
+            }
+            composable(Routes.SHIZUKU) { ShizukuRoute(onBack = back) }
 
             composable(TopLevelDestination.SECURITY.route) { Screen("security") { SecurityRoute() } }
             composable(TopLevelDestination.SETTINGS.route) { Screen("settings") { SettingsRoute() } }

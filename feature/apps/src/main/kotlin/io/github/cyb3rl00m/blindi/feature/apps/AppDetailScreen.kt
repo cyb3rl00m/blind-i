@@ -36,13 +36,14 @@ import io.github.cyb3rl00m.blindi.core.ui.theme.BlindiColors
 import io.github.cyb3rl00m.blindi.core.ui.tryStart
 
 /**
- * Details of one package. [extraActions] lets the app module add privileged actions
- * (Shizuku) and alternatives without this module depending on them.
+ * Details of one package, with privileged actions (Shizuku) and an optional slot
+ * for content from other features, such as open-source alternatives.
  */
 @Composable
 fun AppDetailRoute(
     packageName: String,
     onBack: () -> Unit,
+    onOpenShizuku: () -> Unit,
     extraActions: @Composable (InstalledApp) -> Unit = {},
 ) {
     val viewModel: AppsViewModel = hiltViewModel()
@@ -136,6 +137,7 @@ fun AppDetailRoute(
                         context.tryStart(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}")))
                     }) { Text("Uninstall") }
                 }
+                PackageActionsSection(app, onOpenShizuku)
                 extraActions(app)
                 Spacer(Modifier.height(32.dp))
             }
