@@ -11,7 +11,7 @@ BLIND-I shows what your phone is really doing for your privacy and security, and
 
 It is **an ordinary app**, not a custom ROM. It works without root. [Shizuku](https://shizuku.rikka.app/) unlocks optional system changes (disabling apps, revoking permissions, setting Private DNS); everything else works without it.
 
-> **Status: v0.10.0 beta.** All planned features are implemented and covered by automated tests, but not yet verified on physical phones of every manufacturer. Please report problems with your device model.
+> **Status: v0.11.0 beta.** All planned features are implemented and covered by automated tests, but not yet verified on physical phones of every manufacturer. Please report problems with your device model.
 
 ## Principles
 
@@ -38,15 +38,16 @@ A manufacturer's list is never applied to another manufacturer's phone. Unknown 
 
 ## Features
 
-**First start.** The eye opens, the slash strikes it, and the setup wizard walks you through: Shizuku, BLIND-I's permissions, installs from unknown sources, a verified F-Droid install, replacing apps with open-source ones, tracking protection, secure DNS, a privacy profile, a private VPN, a minimalist launcher and the encrypted vault. Every step can be skipped and run again later from **Home → ⚙ → Run the setup again**.
+**First start.** The eye opens, the slash strikes it, and the setup wizard walks you through: Shizuku, BLIND-I's permissions, installs from unknown sources, private app stores (a verified F-Droid install and Aurora Store), a restore point, replacing apps with open-source ones, tracking protection, secure DNS, a privacy profile, a private VPN, a minimalist launcher, the encrypted vault, a PIN or fingerprint lock for BLIND-I and protection against uninstalling. Every step can be skipped and run again later from **Home → ⚙ → Run the setup again**.
 
 Five tabs:
 
-**Home** – live status (secure DNS, Shizuku, F-Droid), explainable privacy score (0–100) that counts only verifiable checks, device summary, privacy report. The gear opens the security audit and settings (change history with undo, what BLIND-I requests, licence).
+**Home** – live status (secure DNS, Shizuku, F-Droid), explainable privacy score (0–100) that counts only verifiable checks, device summary, privacy report. The gear opens the security audit and settings: BLIND-I lock, removal protection, restore points, change history with undo, what BLIND-I requests, licence.
 
 **Apps**
 - *Replace* – apps on this phone with open-source alternatives. **Replace** installs the alternative through F-Droid, makes it the default where Android allows (browser, phone, SMS, keyboard) and then removes the old app: user apps through Android's uninstall dialog, preinstalled apps for your user through Shizuku. Choose another alternative or keep the app.
 - *Remove* – the De-Google center: Google and manufacturer apps grouped into safe candidates, review first and keep. Disable, uninstall for the current user and restore, each with confirmation and undo.
+- *Lock* – App Lock. Tick apps and choose PIN only or PIN or fingerprint. Locked apps are paused through Shizuku (`pm suspend`) and stopped (`am force-stop`): Android does not start them or keep them in memory until you open them from BLIND-I. They lock again when the screen turns off.
 - *All apps* – every package with risk class, permissions, trackers and installer.
 - Catalogue, minimalist mode and Shizuku diagnostics.
 
@@ -60,6 +61,8 @@ Five tabs:
 **Permissions** – which apps hold location, background location, camera, microphone, contacts, SMS, phone, call log, calendar, nearby devices, notifications, body sensors, activity and media. Revoke a permission right there with Shizuku, or jump to Android settings.
 
 **Vault** – *Files*, *Photos*, *Notes* and *Hidden apps*, encrypted on the phone with AES-256-GCM. Notes are written inside the vault. Hidden apps are turned off for your user (Shizuku), so they leave the launcher; the list of hidden apps is encrypted too.
+
+**Restore points** – save which apps and system services are installed and turned on, plus Private DNS. Restoring turns back on everything that was active and lists apps to install again; it never removes anything. Export a restore point to keep it off the phone. App data (chats, photos) cannot be included: Android does not let any app read other apps' data.
 
 ## Install
 
@@ -87,9 +90,17 @@ Shizuku runs with ADB identity, not root, and stops after a reboot unless the ph
 | `ACCESS_NETWORK_STATE` | Read the Private DNS state of the current network. |
 | `INTERNET` | Send DNS lookups to the secure DNS service you chose; download a blocklist or F-Droid when you ask. |
 | `REQUEST_INSTALL_PACKAGES` | Install F-Droid after checking its signing certificate. Android asks you first. |
+| `REQUEST_DELETE_PACKAGES` | Show Android's uninstall dialog for the old app when you replace it. Android asks you every time. |
+| `USE_BIOMETRIC` | Unlock BLIND-I and locked apps with your fingerprint. |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS` | Keep encrypted DNS running, and relock an opened locked app when the screen turns off. Both show a notification. |
+| `BIND_DEVICE_ADMIN` (receiver) | Optional removal protection. BLIND-I asks for no admin policies: it cannot lock, wipe or monitor the phone. |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Ask, during setup, to keep secure DNS running on phones with aggressive battery savers. |
 
 The VPN service, launcher activity and Shizuku provider are protected by system permissions and are inactive until you turn the feature on.
+
+## Uninstall
+
+If removal protection is on, turn it off first: **Home → ⚙ → Protect BLIND-I from removal → Turn off protection** (or Android Settings → Security → Device admin apps). Unlock any locked apps in **Apps → Lock** (untick them and save) so they are not left paused.
 
 ## Build from source
 

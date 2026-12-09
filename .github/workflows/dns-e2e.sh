@@ -7,8 +7,9 @@ PKG=io.github.cyb3rl00m.blindi
 # Tap the centre of the first UI node whose text starts with $1, scrolling down up to 6 times.
 tap_text() {
   for i in 1 2 3 4 5 6 7; do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb shell uiautomator dump /sdcard/ui.xml
     adb shell cat /sdcard/ui.xml > /tmp/ui.xml
+    echo "visible: $(grep -oE 'text="[^"]+"' /tmp/ui.xml | head -25 | tr '\n' ' ')"
     xy=$(python3 - "$1" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 want = sys.argv[1]
@@ -32,7 +33,7 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 # Skip the setup wizard.
 printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><boolean name="done" value="true" /></map>\n' > /tmp/setup.xml
 adb push /tmp/setup.xml /data/local/tmp/setup.xml
-adb shell run-as $PKG sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/setup.xml shared_prefs/setup.xml'
+adb shell run-as $PKG sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/setup.xml shared_prefs/setup.xml && ls -l shared_prefs && cat shared_prefs/setup.xml'
 adb logcat -c
 adb shell am start -W -n $PKG/.MainActivity
 sleep 6

@@ -16,7 +16,9 @@ core/dnsfilter       Secure DNS presets, local DNS-over-HTTPS VpnService, DNS pa
 core/vault           Vault cryptography, storage, Keystore wrapper, session holder
 core/database        Room: operation history
 core/flows           Panels shared by the setup wizard and the tabs: Shizuku, F-Droid install,
-                     replace flow, tracking, secure DNS, profile, VPN, launcher, vault setup
+                     replace flow, tracking, secure DNS, profile, VPN, launcher, vault setup,
+                     PIN/biometric lock, App Lock (suspend + force-stop via Shizuku), restore points,
+                     device admin
 feature/dashboard    Home, score, report
 feature/privacy      Privacy tab, profiles, permission audit (Permissions tab), trackers, Private DNS, blocklists
 feature/apps         Apps tab, app list/detail, De-Google center, alternatives, Shizuku screen

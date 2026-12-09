@@ -7,14 +7,17 @@ After the launch animation, the setup wizard opens. Each slide does one thing an
 1. **Shizuku** – install and start it with the steps for your phone, then allow BLIND-I.
 2. **Permissions** – what BLIND-I asks for and why.
 3. **Unknown sources** – allow BLIND-I to install apps, so it can install F-Droid.
-4. **F-Droid** – downloaded from f-droid.org and installed only if its signing certificate matches.
-5. **Replace apps** – open-source alternatives for apps on this phone (see *Replacing apps*).
-6. **Tracking protection** – tracking services found on this phone, ticked if they are safe to disable.
-7. **Secure DNS** – pick a free encrypted DNS service.
-8. **Privacy profile** – Balanced, Strict or Maximum Privacy.
-9. **VPN** – a private VPN app such as Mullvad VPN or Proton VPN.
-10. **Launcher** – optional minimalist home screen.
-11. **Vault** – create the encrypted vault.
+4. **App stores** – F-Droid, downloaded from f-droid.org and installed only if its signing certificate matches; then Aurora Store from F-Droid, for Google Play apps without a Google account.
+5. **Restore point** – a snapshot of what is installed and turned on, before anything changes.
+6. **Replace apps** – open-source alternatives for apps on this phone (see *Replacing apps*).
+7. **Tracking protection** – tracking services found on this phone, ticked if they are safe to disable.
+8. **Secure DNS** – pick a free encrypted DNS service.
+9. **Privacy profile** – Balanced, Strict or Maximum Privacy.
+10. **VPN** – a private VPN app such as Mullvad VPN or Proton VPN.
+11. **Launcher** – optional minimalist home screen.
+12. **Vault** – create the encrypted vault.
+13. **Lock BLIND-I** – a PIN of 4 to 12 digits, optionally with fingerprint.
+14. **Keep BLIND-I installed** – device admin, so BLIND-I cannot be uninstalled until you turn it off.
 
 Run it again any time from **Home → ⚙ → Run the setup again**.
 
@@ -83,15 +86,45 @@ Check the list, tap **Review and apply**, read the summary and confirm. Results 
 
 **Apps → Replace** shows apps on this phone that have an open-source alternative. For each one:
 
-1. **Replace** opens the alternative in F-Droid; install it there.
-2. For a browser, phone, messaging or keyboard app, BLIND-I asks Android to make the new app the default.
-3. BLIND-I removes the old app after you confirm: apps you installed through Android's uninstall dialog, preinstalled apps for your user through Shizuku (data kept, restorable from the history).
+1. **Replace** opens the alternative in F-Droid; install it there and come back to BLIND-I.
+2. For a browser, phone, messaging or keyboard app, BLIND-I opens Android's default apps so you can pick the new one. Come back again.
+3. BLIND-I then removes the old app: apps you installed through Android's uninstall dialog, preinstalled apps for your user through Shizuku after you confirm (data kept, restorable from the history).
+
+**Remove now** removes the old app without waiting for the new one.
 
 Tap **Other options** for a different alternative, or **Keep** to leave the app. The full catalogue is under **Apps → Catalogue**.
 
 ## Minimalist mode
 
 **Apps → Minimalist mode → Text-only home screen** makes *BLIND-I Home* available. Tap **Choose default home app** and pick it. Long-press an app in *All apps* to add it to the home screen or hide it. To switch back, choose your old launcher in the same chooser.
+
+## App Lock
+
+**Apps → Lock** (needs Shizuku and a PIN):
+
+1. Tick the apps to lock and choose **PIN only** or **PIN or fingerprint**, then **Save App Lock**.
+2. Locked apps are paused and stopped. Their icon turns grey and Android says the app is paused; it cannot run, even in the background.
+3. To use one, tap **Open** next to it in BLIND-I and unlock. It locks again when the screen turns off, or from the notification's **Lock now**.
+
+If the phone restarts while a locked app is open, it stays unlocked until you start Shizuku and open BLIND-I.
+
+## Lock BLIND-I
+
+**Home → ⚙ → Lock BLIND-I** or the setup slide. BLIND-I asks for the PIN (or fingerprint) when it starts and after it has been in the background for more than 30 seconds. After 5 wrong PINs you must wait, starting at 30 seconds.
+
+## Restore points
+
+**Home → ⚙ → Restore points** or the setup slide.
+
+- **Create restore point now** saves which apps and system services are installed and turned on, and Private DNS.
+- **Restore** shows what would change, then turns those apps back on (needs Shizuku). Apps that are no longer on the phone are listed under **Install again** and open in Aurora Store or F-Droid.
+- **Export** saves the restore point as a text file. Keep it on a computer or USB stick; after a reset or on a new phone, **Import from a file** and restore.
+
+Restore points never remove anything. They do not contain app data (chats, photos): Android does not let any app read other apps' data.
+
+## Removal protection
+
+Makes BLIND-I a device admin, so Android refuses to uninstall it. To uninstall BLIND-I, turn it off first in **Home → ⚙** or Android Settings → Security → Device admin apps.
 
 ## Permissions
 
@@ -116,5 +149,8 @@ The vault locks when you leave it. After five wrong passphrases you must wait, s
 | A change shows FAILED | The manufacturer blocks it; the message shows Android's reason. See the Shizuku notes for your phone |
 | A change shows UNVERIFIED | The command ran but Android did not report the new state; scan again |
 | Websites stop loading | Pick another service in Secure DNS, turn off blocking, or set Private DNS to Automatic |
+| "Did not answer over HTTPS" under Secure DNS | The network blocks that DNS service. Pick another one |
+| Private DNS went back to Automatic | The network blocks DNS-over-TLS (port 853). Turn on *Block trackers on this phone* to use DNS-over-HTTPS instead |
+| A locked app says it is paused | That is App Lock. Open it from **Apps → Lock** |
 | F-Droid install refused | The downloaded file did not match F-Droid's signing certificate, or *Install unknown apps* is off for BLIND-I |
 | Vault says the key is lost | The phone's secure key was removed (reset); the files cannot be recovered |

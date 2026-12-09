@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.0 – 2026-12-09 (beta)
+
+- Fixed: setup wizard text was black on black.
+- Fixed: tab underline is centred under its label.
+- Fixed: Replace now removes the old app. Android 9+ ignored the uninstall request without `REQUEST_DELETE_PACKAGES`; the flow also continues by itself after F-Droid and the default-app screen.
+- Fixed: Secure DNS could fail to start after the VPN permission dialog (Android refused to start the service from the background). It now starts when BLIND-I is back in front, runs as a foreground service, reloads without a stop/start race, warns when the provider is unreachable, and reverts Private DNS when the network blocks DNS-over-TLS.
+- Aurora Store next to F-Droid.
+- Restore points with export and import.
+- Lock BLIND-I with PIN or fingerprint.
+- App Lock: locked apps are suspended and force-stopped through Shizuku until unlocked.
+- Optional removal protection (device admin without policies).
+
 ## 0.10.0 – 2026-12-09 (beta)
 
 - Launch animation: the eye opens, the slash strikes it, the eye closes and the app opens.
